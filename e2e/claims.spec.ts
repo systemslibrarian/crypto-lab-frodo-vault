@@ -774,6 +774,16 @@ test('the comparison and landscape tables print the figures their sources give',
   });
   await expect(hqc).toContainText('4,514 B (HQC-3)');
   await expect(hqc).not.toContainText('~3KB');
+
+  // ISO/IEC 18033-2:2006/Amd 2:2026 (published June 2026) standardizes
+  // FrodoKEM; NIST status alone is no longer its whole standards status.
+  const frodo = page.locator('#panel-landscape tbody tr', { hasText: 'Plain LWE' });
+  await expect(frodo).toContainText('ISO/IEC standard, June 2026');
+  await expect(frodo).toContainText('Round 3 alternate');
+  await openTab(page, 'compare');
+  await expect(
+    page.locator('#panel-compare tbody tr', { hasText: 'Standards status' }),
+  ).toContainText('ISO/IEC 18033-2:2006/Amd 2:2026');
 });
 
 test('the structureless-bet exhibit credits the published Scloud+ specification', async ({
