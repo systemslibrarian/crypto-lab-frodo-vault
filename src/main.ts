@@ -653,6 +653,7 @@ function render(): void {
             </table>
           </div>
           <p class="bench-method">&Dagger; Two columns, two conventions, kept apart on purpose. The NIST target is the category the parameter set <em>aims at</em>; the core-SVP figure is the FrodoKEM team's own estimate of the cost of the best known lattice attack (specification Table 2<sup class="cite"><a href="#ref-4">[4]</a></sup>, column Q). That table also reports a deliberately pessimistic <em>plausible-attack</em> column — 104, 150 and 197 bits — which prices in speedups nobody has demonstrated. Those are not this column, and because other submissions publish no equivalent they must not be compared across schemes.</p>
+          <p class="bench-method">Which set to deploy: BSI's TR-02102-1 recommends FrodoKEM-976 and FrodoKEM-1344 only<sup class="cite"><a href="#ref-11">[11]</a></sup>, and the EU's Agreed Cryptographic Mechanisms points to the same two<sup class="cite"><a href="#ref-12">[12]</a></sup>. FrodoKEM-640 (Category 1) is shown here for comparison.</p>
           <p>Generated public key preview: <code>${state.keygenPreview || '--'}</code></p>
           <p>Private key size: ${state.keygenSkSize || '--'} bytes</p>
           <p>Generation time: ${state.keygenMs ? `${state.keygenMs.toFixed(3)} ms` : '--'}</p>
@@ -788,7 +789,7 @@ function render(): void {
             <tr><td>Key generation <span class="sim-notice">measured here</span></td><td>${fmtOp('keygen', 'frodo')}</td><td>${fmtOp('keygen', 'mlkem')}</td></tr>
             <tr><td>Encapsulation <span class="sim-notice">measured here</span></td><td>${fmtOp('encaps', 'frodo')}</td><td>${fmtOp('encaps', 'mlkem')}</td></tr>
             <tr><td>Decapsulation <span class="sim-notice">measured here</span></td><td>${fmtOp('decaps', 'frodo')}</td><td>${fmtOp('decaps', 'mlkem')}</td></tr>
-            <tr><td>Standards status</td><td>ISO/IEC 18033-2:2006/Amd 2:2026 (published June 2026)<sup class="cite"><a href="#ref-10">[10]</a></sup>; NIST: Round 3 alternate, not advanced to Round 4</td><td>FIPS 203 standard (NIST, 2024)<sup class="cite"><a href="#ref-3">[3]</a></sup></td></tr>
+            <tr><td>Standards status</td><td>ISO/IEC 18033-2:2006/Amd 2:2026 (published June 2026)<sup class="cite"><a href="#ref-10">[10]</a></sup>; NIST: Round 3 alternate, not advanced to Round 4</td><td>FIPS 203 standard (NIST, 2024)<sup class="cite"><a href="#ref-3">[3]</a></sup>; also in ISO/IEC 18033-2:2006/Amd 2:2026<sup class="cite"><a href="#ref-10">[10]</a></sup></td></tr>
             <tr><td>Ring structure</td><td>None</td><td>Module / ring</td></tr>
             <tr><td>Deployment</td><td>Niche, high-value</td><td>Default PQ KEM</td></tr>
           </tbody>
@@ -920,11 +921,11 @@ function render(): void {
             <caption class="sr-only">Post-quantum KEM landscape comparison</caption>
             <thead><tr><th scope="col">KEM</th><th scope="col">Basis</th><th scope="col">Standards status</th><th scope="col">Key size</th><th scope="col">Speed</th></tr></thead>
             <tbody>
-              <tr><td>ML-KEM</td><td>Module-LWE</td><td>FIPS 203 (2024)</td><td>~1KB</td><td>Fast</td></tr>
+              <tr><td>ML-KEM</td><td>Module-LWE</td><td>FIPS 203 (2024); ISO/IEC standard, June 2026<sup class="cite"><a href="#ref-10">[10]</a></sup></td><td>~1KB</td><td>Fast</td></tr>
               <tr><td>FrodoKEM</td><td>Plain LWE</td><td>ISO/IEC standard, June 2026<sup class="cite"><a href="#ref-10">[10]</a></sup>; NIST Round 3 alternate, not advanced</td><td>~15KB</td><td>Slower</td></tr>
               <tr><td>BIKE</td><td>Code-based</td><td>Round 4 candidate; not selected (NIST IR 8545, 2025)</td><td>~1.5KB</td><td>Slow</td></tr>
               <tr><td>HQC</td><td>Code-based</td><td>Selected for standardization, March 2025 (NIST IR 8545); FIPS draft pending<sup class="cite"><a href="#ref-5">[5]</a></sup></td><td>4,514 B (HQC-3)</td><td>Slow</td></tr>
-              <tr><td>Classic McEliece</td><td>Code-based</td><td>Round 4 candidate; not selected by NIST (ISO standardization ongoing)</td><td>~261KB</td><td>Slow</td></tr>
+              <tr><td>Classic McEliece</td><td>Code-based</td><td>ISO/IEC standard, June 2026<sup class="cite"><a href="#ref-10">[10]</a></sup>; not selected by NIST; BSI advises against it for new developments (October 2026)<sup class="cite"><a href="#ref-13">[13]</a></sup></td><td>~261KB</td><td>Slow</td></tr>
             </tbody>
           </table>
         </div>
@@ -1101,8 +1102,9 @@ function render(): void {
         <li id="ref-8">Chen, L. (2026). "China likely to have standards for post-quantum cryptography in 3 years, expert says." <em>Reuters</em>, Beijing, March 19, 2026 — Wang Xiaoyun's remarks on structureless lattice cryptography, made on the sidelines of the National People's Congress; the quotation above is the wire story's translation. <a href="https://www.yahoo.com/news/articles/china-likely-standards-post-quantum-035603345.html" target="_blank" rel="noopener">Reuters wire story</a></li>
         <li id="ref-9">Wang, A., Zheng, Z., Zhao, C., Qiu, Z., Zeng, G., Yuan, Y., Mu, C., Wang, X. (2024). "Scloud+: a Lightweight LWE-based KEM without Ring/Module Structure." <em>SSR 2024</em>; IACR ePrint 2024/1306 (revised November 30, 2024). <a href="https://eprint.iacr.org/2024/1306" target="_blank" rel="noopener">eprint.iacr.org/2024/1306</a></li>
         <li id="ref-10">ISO/IEC (2026). "Information technology — Security techniques — Encryption algorithms — Part 2: Asymmetric ciphers — Amendment 2." <em>ISO/IEC 18033-2:2006/Amd 2:2026</em>, Edition 1, June 2026 (ISO/IEC JTC 1/SC 27). <a href="https://www.iso.org/standard/86890.html" target="_blank" rel="noopener">iso.org/standard/86890</a></li>
-        <li id="ref-11">FrodoKEM team. "FrodoKEM" project page, frodokem.org (accessed December 2026) — source for the statement that the German Federal Office for Information Security (BSI) recommends FrodoKEM at security levels 3 and 5 for long-term confidentiality; BSI's own guideline is Technical Guideline TR-02102-1, "Cryptographic Mechanisms: Recommendations and Key Lengths". <a href="https://frodokem.org/" target="_blank" rel="noopener">frodokem.org</a></li>
+        <li id="ref-11">Bundesamt für Sicherheit in der Informationstechnik (BSI) (2026). "Kryptographische Verfahren: Empfehlungen und Schlüssellängen." <em>Technische Richtlinie TR-02102-1</em>, Version 2026-01, January 23, 2026 — recommends FrodoKEM-976 and FrodoKEM-1344 for long-term protection of confidential information, in combination with a classical key-agreement mechanism. <a href="https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/TechnischeRichtlinien/TR02102/BSI-TR-02102.pdf?__blob=publicationFile" target="_blank" rel="noopener">bsi.bund.de (German)</a>; <a href="https://bsi.bund.de/dok/TR-02102-en" target="_blank" rel="noopener">English courtesy translation</a></li>
         <li id="ref-12">European Cybersecurity Certification Group, Sub-group on Cryptography (2026). "Agreed Cryptographic Mechanisms," Version 3.0, December 2026, published by ENISA — Section 5.4 lists FrodoKEM and eFrodoKEM [ISO18033-2-Amd-2] as recommended, with notes that LWE/MLWE KEMs should not be used standalone (note 62) and that FrodoKEM-1344 or FrodoKEM-976 should be used (note 64). <a href="https://certification.enisa.europa.eu/publications/eucc-guidelines-cryptography_en" target="_blank" rel="noopener">certification.enisa.europa.eu</a></li>
+        <li id="ref-13">Bundesamt für Sicherheit in der Informationstechnik (BSI) (2026). Notice on Classic McEliece, TR-02102 guideline page, October 2026 — advises that Classic McEliece should no longer be used for new developments, while noting that current results do not allow a practical attack on the parameter sets TR-02102-1 recommends; BSI states it is still evaluating the 2026 cryptanalysis. <a href="https://bsi.bund.de/dok/TR-02102-en" target="_blank" rel="noopener">bsi.bund.de</a></li>
       </ol>
     </section>
   </main>

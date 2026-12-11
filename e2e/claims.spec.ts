@@ -780,6 +780,15 @@ test('the comparison and landscape tables print the figures their sources give',
   const frodo = page.locator('#panel-landscape tbody tr', { hasText: 'Plain LWE' });
   await expect(frodo).toContainText('ISO/IEC standard, June 2026');
   await expect(frodo).toContainText('Round 3 alternate');
+  // The same amendment adds Classic McEliece (Clause 13) and ML-KEM (Clause 15);
+  // BSI's October 2026 notice advises against Classic McEliece for new work.
+  const mceliece = page.locator('#panel-landscape tbody tr', { hasText: 'Classic McEliece' });
+  await expect(mceliece).toContainText('ISO/IEC standard, June 2026');
+  await expect(mceliece).not.toContainText('standardization ongoing');
+  await expect(mceliece).toContainText('BSI advises against it for new developments');
+  await expect(
+    page.locator('#panel-landscape tbody tr', { hasText: 'Module-LWE' }),
+  ).toContainText('ISO/IEC standard, June 2026');
   await openTab(page, 'compare');
   await expect(
     page.locator('#panel-compare tbody tr', { hasText: 'Standards status' }),
