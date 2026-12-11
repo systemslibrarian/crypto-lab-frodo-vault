@@ -775,6 +775,12 @@ test('the comparison and landscape tables print the figures their sources give',
   await expect(hqc).toContainText('4,514 B (HQC-3)');
   await expect(hqc).not.toContainText('~3KB');
 
+  // Bouncy Castle 1.85 release notes (implementing Clause 14): the standard
+  // specifies eight sets at the 976 and 1344 levels, so 640 is outside it.
+  await openTab(page, 'keygen');
+  await expect(page.locator('#panel-keygen')).toContainText('not part of the ISO standard');
+  await openTab(page, 'landscape');
+
   // ISO/IEC 18033-2:2006/Amd 2:2026 (published June 2026) standardizes
   // FrodoKEM; NIST status alone is no longer its whole standards status.
   const frodo = page.locator('#panel-landscape tbody tr', { hasText: 'Plain LWE' });
