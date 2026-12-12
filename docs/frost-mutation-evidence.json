@@ -1,0 +1,488 @@
+{
+  "schema": 1,
+  "generatedBy": "scripts/frost-mutations.mjs",
+  "implementationCommit": "d12a146de4ea49ced495dba10b90d1fecf42437d",
+  "startedAt": "2026-12-12T14:35:48.479Z",
+  "browserExecutable": "/tmp/chromium",
+  "observations": [
+    {
+      "id": "drop_dither",
+      "file": "src/frost/model.ts",
+      "anchor": "const shifted = canonical + dither; // MUTATION_DROP_DITHER",
+      "replacement": "const shifted = canonical; // MUTATION_DROP_DITHER",
+      "kind": "unit",
+      "tests": [
+        "test_dither_uniformity_eprint"
+      ],
+      "mechanism": "Remove the public shift before rounding; keep error computation and verdicts untouched.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "961e237286caf74c1a4528679cda535590dba5b4f7b3309717b5ad2a9a419478",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_dither_uniformity_eprint",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] quantization Proposition 1 / Table 2 test_dither_uniformity_eprint — each fixed input has the exact nonzero-mean law",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_dither_uniformity_eprint",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] quantization Proposition 1 / Table 2 test_dither_uniformity_eprint — each fixed input has the exact nonzero-mean law",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "broken_e8_coset",
+      "file": "src/frost/e8.ts",
+      "anchor": "const halfCandidate = nearestD8(received, alpha, alpha / 2); // MUTATION_BROKEN_E8_COSET",
+      "replacement": "const halfCandidate = nearestD8(received, alpha, 0); // MUTATION_BROKEN_E8_COSET",
+      "kind": "unit",
+      "tests": [
+        "test_e8_half_coset"
+      ],
+      "mechanism": "Replace the half-integer coset with another integer-coset candidate.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "fcf1bf78ab5ba9cc75c29f0e2bdca22f8a0e09da4fa30a93fe6ad6504cee413b",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_e8_half_coset",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] E8 section 4.2 / Appendix A test_e8_half_coset — dropping the actual D8+half candidate breaks this exact point",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_e8_half_coset",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] E8 section 4.2 / Appendix A test_e8_half_coset — dropping the actual D8+half candidate breaks this exact point",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "wrong_sign_W",
+      "file": "src/frost/model.ts",
+      "anchor": "const W = reduce(subtract(Vhat, cancellation), q); // MUTATION_WRONG_SIGN_W",
+      "replacement": "const W = reduce(add(Vhat, cancellation), q); // MUTATION_WRONG_SIGN_W",
+      "kind": "unit",
+      "tests": [
+        "test_pke_cancellation_sign"
+      ],
+      "mechanism": "Add the secret product rather than cancel it.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "cc3812c11938ed6f49eb74c23fec83709bf08f0090d54ad5ac593bda1245c7c9",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_pke_cancellation_sign",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_pke_cancellation_sign — W subtracts the secret product, not adds it",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_pke_cancellation_sign",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_pke_cancellation_sign — W subtracts the secret product, not adds it",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "dropped_reconstruction_dither",
+      "file": "src/frost/model.ts",
+      "anchor": "return positiveMod(delta * compact - dither, q); // MUTATION_DROPPED_RECONSTRUCTION_DITHER",
+      "replacement": "return positiveMod(delta * compact, q); // MUTATION_DROPPED_RECONSTRUCTION_DITHER",
+      "kind": "unit",
+      "tests": [
+        "test_fail_closed_on_excess_noise"
+      ],
+      "mechanism": "Omit public dither subtraction. The fixed witness error grows from +127 to +256.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "f3c56dfc26611c189fdb339334e3e123ce00020df2410f0b1b01c2c8ec0cf1c0",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_fail_closed_on_excess_noise",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_excess_noise — reconstruction subtraction and deltaV share this owning test",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_fail_closed_on_excess_noise",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_excess_noise — reconstruction subtraction and deltaV share this owning test",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "larger_delta_v",
+      "file": "src/frost/model.ts",
+      "anchor": "return deriveDelta(params.q, params.tV); // MUTATION_LARGER_DELTA_V",
+      "replacement": "return 2 * deriveDelta(params.q, params.tV); // MUTATION_LARGER_DELTA_V",
+      "kind": "unit",
+      "tests": [
+        "test_fail_closed_on_excess_noise"
+      ],
+      "mechanism": "Coarsen the V quantizer. Fixed witness magnitude grows from 127 to 129, outside the declared interval.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "babad5221879eef4ce1d6b89de05692407e945c2a452e383e5b0ede726c0deb9",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_fail_closed_on_excess_noise",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_excess_noise — reconstruction subtraction and deltaV share this owning test",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_fail_closed_on_excess_noise",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_excess_noise — reconstruction subtraction and deltaV share this owning test",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "wrong_delta",
+      "file": "src/frost/model.ts",
+      "anchor": "return q / 2 ** bits; // MUTATION_WRONG_DELTA: parameter derivation only",
+      "replacement": "return q / 2 ** (bits + 1); // MUTATION_WRONG_DELTA: parameter derivation only",
+      "kind": "unit",
+      "tests": [
+        "test_parameter_derivation_eprint"
+      ],
+      "mechanism": "Halve derived delta; only the parameter-derivation test owns this mutation. No excess-error claim.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "5adae91eaca106dbc340c0d14216ccc1acba39ed5f48e6cdd7bb25210657ec52",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_parameter_derivation_eprint",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] quantization Proposition 1 / Table 2 test_parameter_derivation_eprint — wrong_delta owns parameter arithmetic, not an error-bound verdict",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_parameter_derivation_eprint",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] quantization Proposition 1 / Table 2 test_parameter_derivation_eprint — wrong_delta owns parameter arithmetic, not an error-bound verdict",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "fail_open_xof",
+      "file": "src/frost/model.ts",
+      "anchor": "throw new ToyFailure('XOF_FAILURE', 'XOF/hash failed or returned malformed output; no toy key returned.');",
+      "replacement": "return new Uint8Array(length); // deliberately ignore failed expansion",
+      "kind": "unit",
+      "tests": [
+        "test_fail_closed_on_xof_failure_keygen",
+        "test_fail_closed_on_xof_failure_encaps",
+        "test_fail_closed_on_xof_failure_decaps"
+      ],
+      "mechanism": "Return zero bytes after a failed expansion, reproducing a fail-open dependency path.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "9f451c9d014fabdce897805edff0e21e7c4c25c5ce9817bfb40560eb77bd0698",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_fail_closed_on_xof_failure_keygen",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_xof_failure_keygen — rejected and malformed dependency results return no key",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "test": "test_fail_closed_on_xof_failure_encaps",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_xof_failure_encaps — rejected and malformed dependency results return no key",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "test": "test_fail_closed_on_xof_failure_decaps",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_xof_failure_decaps — rejected and malformed dependency results return no key",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_fail_closed_on_xof_failure_keygen",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_xof_failure_keygen — rejected and malformed dependency results return no key",
+              "status": "failed"
+            }
+          ]
+        },
+        {
+          "test": "test_fail_closed_on_xof_failure_encaps",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_xof_failure_encaps — rejected and malformed dependency results return no key",
+              "status": "failed"
+            }
+          ]
+        },
+        {
+          "test": "test_fail_closed_on_xof_failure_decaps",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_xof_failure_decaps — rejected and malformed dependency results return no key",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "missing_decode_failure_check",
+      "file": "src/frost/model.ts",
+      "anchor": "if (decodedMessages.some((value, index) => value !== monitor.expectedMessages[index])) {",
+      "replacement": "if (decodedMessages.some((value, index) => value < 0 && value !== monitor.expectedMessages[index])) {",
+      "kind": "unit",
+      "tests": [
+        "test_fail_closed_on_decode_failure"
+      ],
+      "mechanism": "Make the known-message mismatch check unreachable for valid decoded labels.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "a85649e01cc6454716b8253f155ba494d830e3346b96fac7365ebbb478f66a45",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_fail_closed_on_decode_failure",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_decode_failure — a different valid E8 point is refused by the known-message monitor",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_fail_closed_on_decode_failure",
+          "observations": [
+            {
+              "name": "[eprint-2026-2136-20260924] Algorithms1–3 hand-derived toy PKE witnesses test_fail_closed_on_decode_failure — a different valid E8 point is refused by the known-message monitor",
+              "status": "failed"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "broken_success_fixture",
+      "file": "src/frost/model.ts",
+      "anchor": "const W = reduce(subtract(Vhat, cancellation), q); // MUTATION_WRONG_SIGN_W",
+      "replacement": "const W = reduce(add(Vhat, cancellation), q); // MUTATION_WRONG_SIGN_W",
+      "kind": "browser",
+      "tests": [
+        "test_toy_success_does_not_provide_confidentiality"
+      ],
+      "mechanism": "Break cancellation inside the successful secret-exposing fixture; its rendered success assertion must fail.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "cc3812c11938ed6f49eb74c23fec83709bf08f0090d54ad5ac593bda1245c7c9",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_toy_success_does_not_provide_confidentiality",
+          "observations": [
+            {
+              "name": "test_toy_success_does_not_provide_confidentiality [local negative-claim fixture]",
+              "status": "expected"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_toy_success_does_not_provide_confidentiality",
+          "observations": [
+            {
+              "name": "test_toy_success_does_not_provide_confidentiality [local negative-claim fixture]",
+              "status": "unexpected"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "missing_negative_claim",
+      "file": "src/frost/ui.ts",
+      "anchor": "This toy exposes its secret matrix and does not provide confidentiality.",
+      "replacement": "The secret matrix is displayed below.",
+      "kind": "browser",
+      "tests": [
+        "test_toy_success_does_not_provide_confidentiality"
+      ],
+      "mechanism": "Remove the stated limitation from a successful, secret-exposing toy run.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "d893746fee0ed6a1e3d5013ff6e5f3bb3f5b02fb4fcd0ea4633d0fa27f37539a",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "test_toy_success_does_not_provide_confidentiality",
+          "observations": [
+            {
+              "name": "test_toy_success_does_not_provide_confidentiality [local negative-claim fixture]",
+              "status": "expected"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "test_toy_success_does_not_provide_confidentiality",
+          "observations": [
+            {
+              "name": "test_toy_success_does_not_provide_confidentiality [local negative-claim fixture]",
+              "status": "unexpected"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    },
+    {
+      "id": "inaccessible_result_text",
+      "file": "src/style.css",
+      "anchor": ".frost-result { padding: .85rem; margin: 1rem 0; border: 1px solid var(--line-control); border-left: 4px solid var(--accent); border-radius: 9px; background-color: var(--bg1); color: var(--ink0); }",
+      "replacement": ".frost-result { padding: .85rem; margin: 1rem 0; border: 1px solid var(--line-control); border-left: 4px solid var(--accent); border-radius: 9px; background-color: var(--bg1); color: #131720; }",
+      "kind": "browser",
+      "tests": [
+        "WCAG frost: reachable states at 1280px"
+      ],
+      "mechanism": "Degrade the actual result foreground color, leaving all controls and verdict logic intact.",
+      "baselinePassed": true,
+      "patchChangedSource": true,
+      "mutatedBuildSucceeded": true,
+      "beforeHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "mutatedHash": "cd93d8cb23e0502edccf65eeda91984e4fcbd34b1abbfdb7b094251bc6bcec09",
+      "restoredHash": "d62a635c37abaaf76c9221cb69f5eaf67987cafef63457193d216cf1ac7cfda0",
+      "baseline": [
+        {
+          "test": "WCAG frost: reachable states at 1280px",
+          "observations": [
+            {
+              "name": "WCAG frost: reachable states at 1280px",
+              "status": "expected"
+            }
+          ]
+        }
+      ],
+      "mutated": [
+        {
+          "test": "WCAG frost: reachable states at 1280px",
+          "observations": [
+            {
+              "name": "WCAG frost: reachable states at 1280px",
+              "status": "unexpected"
+            }
+          ]
+        }
+      ],
+      "killed": true
+    }
+  ],
+  "completedAt": "2026-12-12T14:38:31.194Z"
+}
