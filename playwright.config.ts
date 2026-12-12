@@ -6,6 +6,8 @@ const BASE = '/crypto-lab-frodo-vault/';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  workers: 2,
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: 'list',
@@ -13,6 +15,11 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}${BASE}`,
     colorScheme: 'dark',
     trace: 'on-first-retry',
+    // An explicit local browser may be supplied when the Playwright CDN is
+    // unreachable. CI installs its matching browser and leaves this unset.
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+      : undefined,
   },
   projects: [
     {
@@ -26,7 +33,8 @@ export default defineConfig({
     // passes green against source that no longer compiles.
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
     port: PORT,
-    reuseExistingServer: !process.env.CI,
+    // A previous preview must never answer a source-mutation run.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

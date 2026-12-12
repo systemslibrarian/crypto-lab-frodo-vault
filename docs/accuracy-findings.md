@@ -1,0 +1,329 @@
+# MAMBA-Frost panels — source and accuracy review
+
+Review date: **2026-12-12**. Baseline: `origin/main`, commit
+`b75eda685b6196b770d06df8646788d0d0e21eb4`.
+
+The binding specification is the Crypto Lab
+[`audits/_MASTER-TEMPLATE.md`](https://github.com/systemslibrarian/crypto-lab/blob/main/audits/_MASTER-TEMPLATE.md),
+read before implementation, especially source ownership (§2.2), independent claims
+(§4.1b), source mutations (§4.1c), and honest limitations (§4.1d).
+This task adds panels to an existing lab; existing FrodoKEM operations, references,
+sampler tables, and parameter vectors remain their own evidence track.
+
+## 1. VERIFY FIRST: current lab and scope
+
+### Existing error-distribution panel
+
+At the baseline, `src/main.ts`'s `panel-errors` includes:
+
+- A button generating **1,000** errors for the currently selected Frodo parameter
+  set and a histogram of the actual integer outputs.
+- `sampleErrorWord` in `src/math.ts`, which uses the low bit of an unsigned
+  **16-bit** word for the sign and the remaining **15 bits** for magnitude,
+  comparing them with the published cumulative thresholds.
+- The existing source is FrodoKEM's
+  [2025-09-29 proposal, §7.5 and Table A.4](https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf).
+- A separate scalar failure experiment and an exact finite failure-probability
+  chart at **q = 17**. These already say that they do not estimate full FrodoKEM
+  failure probability.
+
+**Disposition:** retain this sampler and its histogram. The Frost error panel is
+placed beside it and computes error from a public dither and quantization of the
+linear input. The new round-trip panel supplies the matrix reconstruction and
+error identity that the scalar q=17 example does not show.
+
+### Public source, license, and KAT review
+
+Public submission code **does exist**, and a public KAT generator **does exist**.
+The [Tongsuo community mirror](https://github.com/Tongsuo-Project/NGCC-candidates/tree/main/kem-20/Implementations)
+identifies its source as the official Round-1 package, checked on 2026-10-20.
+Its stated original archive SHA-256 is
+`ae363dbefd69d64e99987b64105d60bfa376d97c8b58b055665761559c44c78b`.
+The mirror says it preserves submitter sources unchanged; that is provenance,
+not a general reuse license.
+
+The complete recursive mirrored implementation tree contained 542 entries and
+was not truncated. It had no LICENSE, COPYING, or NOTICE file and no `.rsp`,
+`.req`, or `.txt` answer fixtures. The core
+[`kem.c`](https://github.com/Tongsuo-Project/NGCC-candidates/blob/main/kem-20/Implementations/Reference_Implementation/MAMBA-Frost-128/Frost/src/kem.c)
+header does not contain a license grant.
+[`KAT_KEM.c`](https://github.com/Tongsuo-Project/NGCC-candidates/blob/main/kem-20/Implementations/Reference_Implementation/MAMBA-Frost-128/KAT_KEM.c)
+contains ICCS program-purpose/disclaimer wording rather than a verified general
+reuse license. The optimized Frost-128 README documents KAT generation and
+reproduction commands.
+
+Crucially, the **NGCC PDF §4 and Table 5 explicitly describe submitted KATs** under
+`API_PKC/Test_Vectors/`, including `KAT_KEM_MAMBA-Frost-128.txt`. That directory is
+absent from the inspected mirror. The official ZIP and candidate-directory
+downloads returned HTTP 405 in this environment. The exact organizer archive
+link is [MAMBA-Frost.zip](https://www.niccs.org.cn/niccs/Proposal/Public-Key%20Cryptographic%20Algorithms/Round%201%20candidates/MAMBA-Frost.zip).
+The review therefore does not
+assert that no KATs exist or that the original archive has no license. It found
+no usable Frost reuse license and verified no ePrint-compatible expected-answer
+fixture. An NGCC fixture would in any case use the different NGCC parameters.
+
+**Disposition:** original TypeScript teaching mathematics, no ported reference
+implementation and no conformance/KAT claim. The visible scope is:
+
+> faithful toy model of a 2026 preprint — not conformance-tested
+
+The fail-closed dependency checks are teaching controls, not a reproduction of
+the complete KEM or its Fujisaki–Okamoto implicit rejection.
+
+## 2. The two PDFs: identities and separate ownership
+
+Both PDF files were opened and their relevant text and tables read before
+implementation. The stable parameter-owner IDs below are used in
+`src/frost/sources.ts` and the test names.
+
+| Field | Default ePrint document | NGCC document |
+|---|---|---|
+| Owner ID | `eprint-2026-2136-20260924` | `ngcc-kem20-20260630` |
+| Title | MAMBA-Frost: A Lattice KEM from Learning With Quantization | MAMBA-Frost: Specification for a Key Encapsulation Mechanism from Learning with Quantization |
+| Authors | Shanxiang Lyu; Ke Ma; Junzuo Lai | Shanxiang Lyu; Ke Ma; Junzuo Lai; Zheng Qin; Ming Li |
+| Version/date | Open Cryptology preserved PDF version 2026-09-24; ePrint submitted 2026-09-21; no printed revision number or date | Cover date June 30, 2026; no numbered revision |
+| Length | 18 PDF pages | 33 PDF pages |
+| DOI | None: ePrint preprint | None: submission specification |
+| SHA-256 | `a68820ff578b0d688387ff9909d94e75fc2d72b7224d22e3ee6ec5135be55892` | `2dec9ef65180e7fbbaa90315124fe8dc055dffa34b86e45c33c2782bbd7ca020` |
+
+Primary/canonical and pinned retrieval links:
+
+- ePrint [canonical record](https://eprint.iacr.org/2026/2136) and
+  [exact mirror version](https://opencryptology.org/2026/2136/versions/20260924T034601Z.pdf).
+  The 2026-09-24 date identifies the **Open Cryptology preserved PDF snapshot**,
+  not a verified new ePrint revision on that day. The PDF has no printed date or
+  numbered revision. Its creation metadata and the ePrint submission record say
+  2026-09-21; those are recorded separately from the snapshot date.
+- NGCC [pinned specification](https://github.com/ngcc-dev/ngcc-harness/blob/dc66c6cb3c06e75bdea0048e21fa4e13c63f00af/kem-20/kem-20-spec.pdf)
+  and [matching pinned PDF download](https://cdn.jsdelivr.net/gh/ngcc-dev/ngcc-harness@dc66c6cb3c06e75bdea0048e21fa4e13c63f00af/kem-20/kem-20-spec.pdf),
+  selected through the live ngcc.dev report's specification link.
+
+### Frost-128 values checked independently
+
+| Quantity | ePrint Table 2, PDF p.13 | NGCC Table 3, printed p.9 / PDF p.10 |
+|---|---:|---:|
+| n = m | 576 | 512 |
+| Message dimensions | ℓ = 8 | (ℓr, ℓs) = (8, 8) |
+| q | 65,536 = 2^16 | 32,768 = 2^15 |
+| b_msg | 2 | 2 |
+| (ηs, ηr), centered binomial | (3, 3) | (2, 2) |
+| (t_pk, t_u, t_v) | (10, 10, 8) | (10, 10, 5) |
+| (Δ_pk, Δ_u, Δ_v), from q/2^t | (64, 64, 256) | (32, 32, 1,024) |
+| Public key, bytes | 5,792 | 5,152 |
+| Ciphertext, bytes | 5,856 | 5,192 |
+| Secret key, bytes | 7,584 | 6,736 |
+| Core-SVP classical, bits | 128.56 | 107.75 |
+| Core-SVP quantum, bits | 116.93 | 98.58 |
+| log2 whole-ciphertext failure bound | −143.45 | −169.44 |
+
+The NGCC table additionally reports MATZOV **131.85** and a **16-byte** shared
+secret. These are not substituted for the ePrint Core-SVP figures. A profile's
+name is not a promise that every cost model yields that many bits of security.
+
+### Uniform error and the Δ = 32 question
+
+The ePrint Proposition 1 (PDF p.5) and NGCC §6.2 (printed p.15 / PDF p.16) use
+the same tie-upward quantizer and finite interval:
+
+`e = Q(x + d) − (x + d) ∈ {−Δ/2 + 1, …, Δ/2}`.
+
+The mean is **1/2**, variance is **(Δ²−1)/12**, and second moment is
+**(Δ²+2)/12**. The second moment matters in product-error calculations and must
+not be silently replaced with centered variance.
+
+| Owner | Component | Δ | Inclusive interval | Mean | Variance | Second moment |
+|---|---|---:|---|---:|---:|---:|
+| ePrint | pk, U | 64 | −31 through 32 | 0.5 | 341.25 | 341.5 |
+| ePrint | V | 256 | −127 through 128 | 0.5 | 5,461.25 | 5,461.5 |
+| NGCC | pk, U | 32 | −15 through 16 | 0.5 | 85.25 | 85.5 |
+| NGCC | V | 1,024 | −511 through 512 | 0.5 | 87,381.25 | 87,381.5 |
+
+**Answer:** yes, **85.25 applies to the NGCC public-key and U errors**. It does
+not apply to that document's V error. None of these quantization errors has mean
+zero. Uniformity is the marginal distribution over fresh independent uniform
+dither for a fixed input; public dither does not mean secret randomness has
+vanished from the secret matrices S and R.
+
+### Ten NGCC instances: precise distinction
+
+Table 3 lists five default profiles, Frost-128 through Frost-512. Table 4 adds
+the two numerically distinct compact-ciphertext layouts at 384 and 512.
+Table 5 lists ten implementation/KAT instances because CC-128, CC-192 and CC-256
+also have instance directories while sharing their default counterparts'
+external sizes. Do not describe ten independently different parameter tuples.
+
+## 3. Size comparison and retained Frodo behavior
+
+All three comparison rows are owned by **the ePrint**, Tables 1 and 3 (PDF pp.2
+and 14). They are labeled as the authors' reported figures.
+
+| Compared profile | pk, bytes | ct, bytes | pk + ct, bytes |
+|---|---:|---:|---:|
+| Frost-128 | 5,792 | 5,856 | 11,648 |
+| FrodoKEM-640 | 9,616 | 9,752 | 19,368 |
+| SCloud+-128 | 7,200 | 5,456 | 12,656 |
+
+The approximate **40%** and **8%** claims come from the ePrint abstract/§6.2.
+The SCloud+-128 comparison is attributed only to that source. No SSH draft is a
+size source. No speed result from this toy is presented as an implementation
+benchmark.
+
+The existing WASM demo and `src/math.ts` use **eFrodoKEM-640-AES**, whose
+ciphertext has **9,720 bytes**. The ePrint's comparison row is the standard
+FrodoKEM format with **9,752 bytes**. The **32-byte** difference corresponds to
+the salt omitted by the ephemeral format; see FrodoKEM proposal §9.6 and Annex A.
+These are different formats, so the existing implementation and its vectors
+must not be edited to match a historical comparison row. The new size panel
+states the distinction.
+
+## 4. Live findings and candidacy
+
+The [NGCC implementation report](https://ngcc.dev/reports/kem-20.html) and
+[constant-time review](https://ngcc.dev/constant-time/kem-20.html) were fetched
+directly on 2026-12-12. The latter's search-index copy was stale; the direct live
+page includes the 2026-12-06 compiled E8 check. Exact finding descriptions,
+credits and per-finding links are rendered from `FROST_FINDINGS`.
+
+| Finding | Severity | Status | Finding date |
+|---|---|---|---|
+| kem-20-1 | High | Confirmed | 2026-10-04 |
+| kem-20-2 | Low | Confirmed | 2026-11-15 |
+| kem-20-3 | Medium | Confirmed | 2026-11-16 |
+| kem-20-4 | Low | Confirmed | 2026-12-05 |
+| kem-20-5 | Low | Confirmed | 2026-12-06 |
+| kem-20-6 | Low | Confirmed | 2026-12-06 |
+| kem-20-7 | Low | Confirmed | 2026-12-07 |
+
+Live report SHA-256:
+`93293303cea6ced73d3ea6048ccb89e1f2ea9526cf9defd02f8a091051f57d5a`.
+Live constant-time page SHA-256:
+`4607d468067646e1ab51f76872be84a671f3af46382d37f8a351b70c4d0c1fc2`.
+
+**New since finding -5:** -6 concerns optimized GCC/LTO key mismatch; -7
+concerns concurrent reference AES state. All findings are implementation or
+side-channel findings, not breaks of the LWQ assumption. Their scope and
+experimental limits belong with the findings, especially the absence of a
+demonstrated remote fault trigger or measured timing/key-recovery attack.
+
+The [ngcc.dev candidate record](https://ngcc.dev/reports/kem-20.html), linked
+official package, and [source provenance](https://github.com/Tongsuo-Project/NGCC-candidates/blob/main/provenance/source-catalog.json)
+identify MAMBA-Frost as **kem-20**, a first-round KEM candidate in the Chinese
+NGCC/NICCS commercial cryptography call. ngcc.dev is an **independent** analysis
+site, not NICCS. The official package-directory fetch failed here, so candidacy
+is supported by the linked submission, its specification and the provenance
+record, not an invented successful live organizer-page inspection. Candidate
+status does not make the proposal a standard.
+
+## 5. Bibliography checks and honest security wording
+
+Crossref Works API checks were performed on 2026-12-12:
+
+- [Scloud+ DOI metadata](https://api.crossref.org/works/10.1007/978-3-031-87541-0_7):
+  Anyu Wang, Zhongxiang Zheng, Chunhuan Zhao, Zhiyuan Qiu, Guang Zeng, Ye Yuan,
+  Changchun Mu, Xiaoyun Wang, in that order. The publication title is *Scloud+:
+  An Efficient LWE-Based KEM Without Ring/Module Structure*. Pages 147–174;
+  publication year **2025**, online date **2025-04-10**. The
+  [publisher record](https://link.springer.com/chapter/10.1007/978-3-031-87541-0_7)
+  confirms the event **SSR 2024** and series **LNCS 15559**. Crossref did not
+  supply volume/issue fields; the LNCS volume is publisher-verified. Its abstract
+  explicitly describes BW32 lattice coding, supporting the cross-link.
+- [Existing Frodo DOI metadata](https://api.crossref.org/works/10.1145/2976749.2978425):
+  Joppe Bos, Craig Costello, Leo Ducas, Ilya Mironov, Michael Naehrig, Valeria
+  Nikolaenko, Ananth Raghunathan, Douglas Stebila. Crossref title *Frodo* plus
+  subtitle *Take off the Ring! Practical, Quantum-Secure Key Exchange from LWE*;
+  ACM CCS 2016, pages 1006–1018, published 2016-10-24. This is a retained
+  reference; new quantitative Frost comparisons are sourced to the Frost PDF.
+
+Existing Frodo references and the distinct Scloud+ preprint citation are
+preserved. The newer Scloud+ proceedings citation is not silently assigned the
+preprint title *a Lightweight LWE-based KEM…* or a 2024 publication year.
+`FROST_SOURCES` is the data authority for the new visible reading section and
+contains full citations, exact DOI URLs, check dates and per-exhibit reading
+notes. The live Master Catalog, its Review Map, Unit Needs and Review Findings
+were screened read-only on 2026-12-12. The verified work IDs and saved-edition
+qualifications are recorded in the same source module:
+
+| Source | Catalog ID | Saved-copy reading and edition boundary |
+|---|---|---|
+| Default Frost ePrint | CL4671 | 18 pages; Proposition 1, Algorithms 1–3, §§4.2–4.3 and Tables 1–3 read. Saved metadata size 609,953 B and catalog-recorded SHA match the local pinned PDF. No new raw Drive-byte hash is claimed. |
+| Scloud+ | CL9065 | 29-page manuscript; abstract and §3 BW32 construction read. The catalog links the proceedings DOI; the saved manuscript and 2025 chapter pagination differ. |
+| Independent LWQ paper | CL5333 | 35-page saved ePrint; abstract and §1.1 read for scope and limitations, not a full proof audit. |
+| Original Frodo | EP2016-0659 | 26-page full version dated 2017-02-23; edition notice, abstract and §3.3 read. The notice names the 2016 proceedings DOI and says Tables 1–4 were updated. The editions are not treated as identical. |
+| NGCC specification | Unconfirmed | Exact title/filename and catalog-title searches found no verified matching saved edition; the distinct public 33-page pinned PDF was read. |
+| Frodo proposal, 2025-09-29 | Unconfirmed | Exact title/filename and catalog-title searches found no verified matching proposal. Related CL197 is the separate 2025 CiC article, not this proposal. |
+
+The Frodo Vault Review Map block (440 candidate rows, 34255–34694) was screened
+as metadata, not scientifically read in full. It includes CL4671 at rank 50,
+CL9065 at rank 195 and the current construction article CL197 at rank 4.
+CL5333 was added through direct canonical-title search. Unit Needs row 59
+identifies original/current Frodo and vector needs; a Frost teaching model
+does not fulfill production-vector needs. Prior findings
+`CL-FRODO-VAULT-20261128-001` through `-005` and
+`CL-SCLOUDVAULT-20261129-001` through `-005` were read for the sampler,
+variant, historical-parameter, benchmark, coding and hybrid/FO qualifications.
+The current exact sampler and ephemeral variant were retained accordingly.
+No prior finding for CL4671 or CL5333 was returned in the exact-ID review search.
+
+The NGCC exact-title search returned related CL4671/CL5333 papers; the filename
+search returned no `kem-20-spec.pdf`. The returned Frost ePrint is 609,953 B,
+whereas the local NGCC PDF is 1,004,209 B with a different SHA, byline, page count
+and parameter table. The NGCC spec has no verified ePrint identifier to search;
+2026/2136 belongs to the other document. The proposal search returned related
+Frodo papers, including CL197; its title and publication identity differ.
+No exact saved proposal candidate was available for a hash comparison. These
+bounded checks leave IDs unconfirmed; they do not claim global absence from
+Drive and do not block the public-source readings. No catalog records were
+changed or duplicate PDFs created.
+
+“No independent cryptanalysis yet” is too broad. Independent implementation
+analysis already exists, as does
+[PQC-X's NGCC parameter review](https://sa-ngcc.org/c/mamba-frost). Hong and Fang's
+[*Learning with Quantization and Worst Case Lattice Problems*, ePrint 2026/2613](https://opencryptology.org/2026/2613),
+submitted 2026-10-23 and preserved by Open Cryptology on 2026-11-11, also studies
+MAMBA-motivated LWQ. Its abstract expressly
+limits the result: it does not establish a complete worst-case reduction for
+the interval-uniform errors or hardness at concrete MAMBA parameters. That
+abstract and its scope were read; no claim is made to have independently
+verified the proof.
+
+**Disposition:** say no independent break of the LWQ assumption was identified
+in this review, while acknowledging independent analysis. Attribute the
+displayed Core-SVP estimates and LWQ-to-LWE theorem to the authors. The theorem
+is a claimed reduction/correspondence, not a measured guarantee for a product.
+
+## 6. Discrepancy and qualification register
+
+| Item | Evidence | Disposition |
+|---|---|---|
+| Prompt numerical Frost-128 values | Both PDFs' parameter tables | **No numeric disagreement found** for the supplied values. Keep them separately attributed. |
+| “NGCC Δ=32” | NGCC §2.1/Table 3/§6.2 | True only for pk/U; V uses 1,024. The 85.25 example is labeled accordingly. |
+| Date/version identity | PDF covers and exact mirror record | Open Cryptology preserved PDF snapshot 2026-09-24, ePrint submission/creation 2026-09-21; no printed ePrint date/revision. NGCC cover 2026-06-30. No new ePrint revision on September 24 is asserted. |
+| Ten NGCC sets | NGCC Tables 3–5 | Ten API/KAT instances; CC-128/-192/-256 repeat default external sizes. |
+| kem-20-3 severity in prompt | Live report | Use **Medium**, reclassified from High on 2026-11-23; original finding date remains 2026-11-16. |
+| Findings newer than -5 | Live report | Include -6 (2026-12-06) and -7 (2026-12-07). Also include the previously omitted -4. |
+| “No independent cryptanalysis yet” | Live report, PQC-X and ePrint 2026/2613 | Qualify to absence of an identified independent LWQ break; acknowledge independent work. |
+| “No reference code/KATs” fallback | Mirror and NGCC §4 | Code and generators exist; spec describes KATs. Reuse license/ePrint-compatible fixture unverified, so toy label and no KAT claims. |
+| Scloud+ SSR 2024 citation year | Crossref and publisher | Event is 2024; published proceedings chapter is 2025 with its published title. |
+| Frodo ciphertext in old panel vs new comparison | Existing eFrodo implementation; ePrint tables; Frodo proposal | Preserve 9,720-byte ephemeral implementation and label authors' 9,752-byte standard comparison. |
+
+## 7. Acceptance evidence ownership
+
+`tests/frost-sources.test.ts` writes literal expectations from one document per
+test. It never imports generated expectations from the mathematical engine.
+The model's mechanism tests separately check public dithering, nonzero mean,
+correct reconstruction, the total-error identity, both E8 cosets, decoding,
+and dependency failure. These are teaching-model checks, not Frost KATs.
+
+The required mutations belong to mechanisms: remove dither, disable an E8 coset,
+change the W subtraction sign, omit reconstruction's dither subtraction, enlarge
+Δ_v, and corrupt parameter derivation. In particular, reducing a delta reduces
+quantization error; `wrong_delta` must therefore be caught by the parameter
+derivation test, not claimed to violate an upper error bound. Enlarging Δ_v and
+omitting dither subtraction are assessed against known-message toy diagnostic
+bounds. A nearest-lattice decoder alone can return a wrong valid codeword;
+the demo must not claim it detects every large-noise event without that
+diagnostic ground truth.
+
+Build, browser claims, axe/WCAG and concrete source-mutation run evidence are
+reported by the owning runners. This source audit does not substitute prose for
+an executed gate or claim deployment before the published build is checked.

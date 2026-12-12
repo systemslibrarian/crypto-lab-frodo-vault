@@ -1,7 +1,8 @@
+import { assertThisLab } from './identity';
 import {test,expect} from '@playwright/test';
 test('Encaps counts real ciphertexts, survives rerender and resets with a new key',async({page})=>{
  test.setTimeout(120000);
- await page.goto('./');
+ await assertThisLab(page, './');
  await page.locator('[data-tab="kem"]').click();
  await page.locator('#kem-gen').click();
  await expect(page.locator('#kem-gen')).toBeEnabled({timeout:60000});

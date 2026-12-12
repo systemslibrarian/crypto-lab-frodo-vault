@@ -6,6 +6,22 @@ FrodoKEM is a post-quantum Key Encapsulation Mechanism (KEM) built on the plain 
 
 In the encapsulation exhibit, Bob’s secret belongs to the ciphertext he sent. Editing that ciphertext clears Alice’s previous result. Decapsulate the current bytes to compare the secrets again. Restoring the original ciphertext lets Alice recover the original shared secret.
 
+
+The added **MAMBA-Frost** panel set compares sampled Frodo errors with public dithered quantization, follows a small matrix PKE calculation, and measures E8 decoding against coordinate rounding at the same message rate. It is a **faithful toy model of a 2026 preprint — not conformance-tested**. The default source is ePrint 2026/2136, preserved PDF snapshot 2026-09-24 from Open Cryptology (ePrint submitted 2026-09-21). The separately identified NGCC submission specification has a 2026-06-30 cover date and different parameters. The new code is an independent mathematical implementation, not the submitted reference code; **zero Frost KATs are claimed**.
+
+## Exhibits
+
+1. **LWE Problem:** small modular equations, sampled errors and the difference between a clean and inconsistent system.
+2. **Key Generation:** the real eFrodoKEM WASM keypair and published size accounting.
+3. **Encap / Decap:** real shared-secret agreement, modified ciphertexts and implicit rejection.
+4. **Frodo vs ML-KEM:** existing measured browser operations and hybrid derivation.
+5. **Error Distribution:** retain Frodo’s 1,000-word table sampler, with Frost’s exact public-dither histogram beside it. Remove dither to see the input-dependent error. The separate q=17 failure chart remains a Frodo teaching toy.
+6. **MAMBA-Frost:** small PKE round trip, two-coset integer E8 decoding, author-reported sizes, document differences and all live NGCC findings checked 2026-12-12.
+7. **PQ Landscape:** compare the existing post-quantum families and deployment tradeoffs.
+8. **The Global Divide:** the existing sourced discussion of structured and unstructured lattice choices.
+
+The visible **Further reading** section sits after the exhibits, outside the main landmark and before the footer. Its citations and the generated list below share `src/frost/sources.ts`.
+
 ## When to Use It
 
 - **Long-term archive secrecy with maximum conservatism** — FrodoKEM avoids algebraic structure that could be vulnerable to future attacks, making it suitable when the threat horizon exceeds 20 years.
@@ -19,7 +35,7 @@ In the encapsulation exhibit, Bob’s secret belongs to the ciphertext he sent. 
 
 **[systemslibrarian.github.io/crypto-lab-frodo-vault](https://systemslibrarian.github.io/crypto-lab-frodo-vault/)**
 
-Seven interactive exhibits: toy LWE problem with adjustable noise and animated matrix multiplication, real FrodoKEM key generation with a parameter size calculator, real encapsulation/decapsulation with a working tamper-rejection test, FrodoKEM vs ML-KEM comparison with a live in-browser benchmark and a real hybrid KEM derivation, error distribution sampling with failure probability visualization, post-quantum KEM landscape overview, and a sourced analysis of the global structured-vs-structureless lattice standards divide.
+Eight interactive exhibits, including the new MAMBA-Frost panel set: toy LWE problem with adjustable noise and animated matrix multiplication, real FrodoKEM key generation with a parameter size calculator, real encapsulation/decapsulation with a working tamper-rejection test, FrodoKEM vs ML-KEM comparison with a live in-browser benchmark and a real hybrid KEM derivation, error distribution sampling with failure probability visualization, post-quantum KEM landscape overview, and a sourced analysis of the global structured-vs-structureless lattice standards divide.
 
 The live engine uses the few-ciphertext eFrodoKEM-AES variants. At dimensions 640, 976 and 1344 their ciphertexts are 9,720, 15,744 and 21,632 bytes. The reusable salted variants produce 9,752, 15,792 and 21,696 bytes.
 
@@ -61,8 +77,67 @@ npm run dev
 - [crypto-lab-hybrid-guide](https://systemslibrarian.github.io/crypto-lab-hybrid-guide/) — how to combine a PQC KEM with a classical one safely.
 - [crypto-lab-bike-vault](https://systemslibrarian.github.io/crypto-lab-bike-vault/) — a code-based KEM, the non-lattice alternative for algorithmic diversity.
 
+
+## MAMBA-Frost: scope and source boundaries
+
+The error panel enumerates every public dither residue for a fixed input and calculates its moments live. With nearest-integer ties upward, the support is `{−Δ/2+1,…,Δ/2}` and the mean is **½**. The variance is `(Δ²−1)/12`, not the second moment. ePrint pk/U have Δ=64 and variance 341.25; its V has Δ=256 and variance 5461.25. NGCC pk/U have Δ=32 and variance 85.25; its V has Δ=1024 and variance 87381.25. Removing dither deliberately invalidates the uniform-error theorem.
+
+The PKE uses n=m=4, ℓ=8, q=65536, centered-binomial η=3 and the ePrint’s compression widths. The first 16-bit message block is editable; the remaining seven are zero. Its displayed calculation is:
+
+```text
+B = Q(AS + Dpk) / Δpk
+Bhat = Δpk B − Dpk
+U = Q(AᵀR + Du) / Δu
+V = Q(BhatᵀR + Encode(M) + Dv) / Δv
+Uhat = Δu U − Du; Vhat = Δv V − Dv
+W = Vhat − SᵀUhat
+Etotal = EpkᵀR − SᵀEu + Ev
+```
+
+All compression is coordinatewise nearest-grid quantization, all reconstruction is modulo q, and all matrix operations are actually computed. Public seeds generate A/dithers; separate private seeds sample S/R. The seed expander is explicitly **SHA-256 counter expansion**, not the paper’s SHAKE. Required expansion failures throw during keygen, encryption and decryption. The toy key hashes the message and toy transcript; this does **not** implement the real KEM’s Fujisaki–Okamoto transform or implicit rejection.
+
+The fail-closed monitor is a teaching instrument: it knows the sent message and full trace, checks quantization intervals, cancellation, the E8 root-facet margin and message recovery. A real PKE decryptor does not know these values. Nearest-point decoding alone can return a wrong valid codeword. The visible success fixture deliberately exposes S and states that this toy does not provide confidentiality.
+
+The E8 panel uses fine lattice αE8, coarse qℤ⁸, an integer two-coset nearest-point decoder and a 16-bit block label. Its scalar comparator has the same α, rate and integer noise vector. The approximately 3 dB nominal coding gain is a geometric statement, separate from finite measured success counts. Bounded coordinatewise display noise can favor scalar rounding; the panel states why its observed counts need not rank E8 first. Reproducible experiment noise is not a cryptographic RNG or a Frost DFR estimator.
+
+All comparison sizes are the **ePrint authors’ reported figures**. Its FrodoKEM-640 row uses the reusable 9752-byte ciphertext, while the existing eFrodoKEM-640 engine uses 9720 bytes. Its SCloud+-128 reduction is cited only as the authors’ approximately 8% figure. No browser-to-paper speed claim is made.
+
+The honesty panel includes **kem-20-1 through kem-20-7**, each with severity, status, date, credit and source link. Finding kem-20-3 is Medium after its 2026-11-23 reclassification; findings kem-20-6 and kem-20-7 were added on 2026-12-06 and 2026-12-07. The implementation bugs are not demonstrated breaks of LWQ. Independent implementation, parameter and theoretical analysis now exists; neither the authors’ estimates nor this lab establishes independent validation of the concrete security claims.
+
+## Build & Verify
+
+```bash
+npm ci
+npm test
+npm run sources:check
+npm run build
+npx playwright install chromium
+npm run test:a11y
+# Commit real source work before replaying source mutations (§4.1c).
+npm run test:frost-mutations
+```
+
+The source review and numerical provenance are recorded in [docs/accuracy-findings.md](docs/accuracy-findings.md). The current unit suite has **89 tests**, including **32 new Frost source/math tests**. The inherited real eFrodoKEM tests remain in place. Frost tests contain PDF-transcribed constants and hand-derived miniature witnesses, not production KATs. In particular, `test_fail_closed_on_excess_noise` owns both omitted-dither compensation and a coarser V quantizer; `wrong_delta` belongs only to the parameter-derivation test.
+
+The browser gate drives actual controls and disclosures at desktop and phone widths, checks identity before scanning, examines axe incompletes, measures text and control contrast, and rejects any accessibility exception baseline. A local browser can be selected explicitly with `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium`; CI installs its own matching Playwright browser.
+
+The source mutation runner applies one concrete patch at a time, requires its owning tests to pass before mutation, verifies successful compilation and a changed JavaScript/CSS bundle hash, requires each named test to fail, and restores the exact original source and bundle. It generates [docs/frost-mutation-evidence.json](docs/frost-mutation-evidence.json); a compile failure, missing test or unreachable browser never counts as a kill. CI runs the unit, build, browser and mutation gates before Pages deployment. Dependabot grouping, gated auto-merge, pull-request checks and workflow dispatch are retained.
+
+## Sources for the MAMBA-Frost panels
+
+<!-- BEGIN GENERATED FROST READING -->
+- **MAMBA-Frost ePrint (default).** Shanxiang Lyu, Ke Ma, and Junzuo Lai. MAMBA-Frost: A Lattice KEM from Learning With Quantization. IACR Cryptology ePrint Archive, Report 2026/2136, preprint submitted September 21, 2026; Open Cryptology preserved PDF version September 24, 2026, PDF pp. 1–18. No printed revision number or date. No DOI. [Source](https://eprint.iacr.org/2026/2136)
+- **MAMBA-Frost NGCC submission (different parameters).** Shanxiang Lyu, Ke Ma, Junzuo Lai, Zheng Qin, and Ming Li. MAMBA-Frost: Specification for a Key Encapsulation Mechanism from Learning with Quantization. NGCC/NICCS Round-1 KEM submission, candidate kem-20, June 30, 2026, 33 PDF pages; no numbered revision. No DOI. [Source](https://github.com/ngcc-dev/ngcc-harness/blob/dc66c6cb3c06e75bdea0048e21fa4e13c63f00af/kem-20/kem-20-spec.pdf)
+- **FrodoKEM error sampler and variants.** FrodoKEM project. FrodoKEM: Learning With Errors Key Encapsulation. Preliminary Standardization Proposal, revision September 29, 2025 (original March 14, 2023), §7.5, §9.6 and Annex A. No DOI. [Source](https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf)
+- **Original Frodo paper (existing reference).** Joppe Bos, Craig Costello, Leo Ducas, Ilya Mironov, Michael Naehrig, Valeria Nikolaenko, Ananth Raghunathan, and Douglas Stebila. Frodo: Take off the Ring! Practical, Quantum-Secure Key Exchange from LWE. Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security, 2016, pp. 1006–1018. [doi:10.1145/2976749.2978425](https://doi.org/10.1145/2976749.2978425)
+- **Scloud+ and BW32 message coding.** Anyu Wang, Zhongxiang Zheng, Chunhuan Zhao, Zhiyuan Qiu, Guang Zeng, Ye Yuan, Changchun Mu, and Xiaoyun Wang. Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure. Security Standardisation Research (SSR 2024), LNCS 15559, Springer, 2025, pp. 147–174. Published online April 10, 2025. [doi:10.1007/978-3-031-87541-0_7](https://doi.org/10.1007/978-3-031-87541-0_7)
+- **Independent implementation findings.** Contributors credited individually in the findings; site maintained by Markku-Juhani O. Saarinen. MAMBA-Frost (kem-20): implementation and side-channel findings. ngcc.dev, findings kem-20-1 through kem-20-7, live page checked December 12, 2026. No DOI. [Source](https://ngcc.dev/reports/kem-20.html)
+- **Independent compiled-code review.** ngcc.dev contributors. Constant-time review: MAMBA-Frost. ngcc.dev, compiled-code update December 6, 2026; live page checked December 12, 2026. No DOI. [Source](https://ngcc.dev/constant-time/kem-20.html)
+- **Independent LWQ research and its limits.** Ziwei Hong and Zhongqiu Fang. Learning with Quantization and Worst Case Lattice Problems. IACR Cryptology ePrint Archive, Report 2026/2613, preprint submitted October 23, 2026; Open Cryptology preserved version November 11, 2026; abstract and stated reduction scope. No DOI. [Source](https://eprint.iacr.org/2026/2613)
+<!-- END GENERATED FROST READING -->
+
 ---
 
-*Part of the [Crypto Lab](https://crypto-lab.systemslibrarian.dev/) suite.*
+*One of the browser demos in the [Crypto Lab](https://crypto-lab.systemslibrarian.dev/) suite.*
 
 *"So whether you eat or drink or whatever you do, do it all for the glory of God." — 1 Corinthians 10:31*

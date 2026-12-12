@@ -1,3 +1,4 @@
+import { assertThisLab } from './identity';
 import { expect, test } from "@playwright/test";
 
 /**
@@ -26,7 +27,7 @@ import { expect, test } from "@playwright/test";
 test("the page pins the dark theme and offers no way to leave it", async ({
   page,
 }) => {
-  await page.goto(".");
+  await assertThisLab(page, ".");
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#cl-theme-toggle")).toHaveCount(0);

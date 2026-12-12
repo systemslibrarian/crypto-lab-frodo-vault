@@ -20,6 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -52,21 +53,37 @@ jobs:
 
       - run: npm ci
 
-      # The vitest suite: FrodoKEM encaps/decaps, the lattice math and the
-      # teaching exhibits — 53 tests across 3 files. Deploy previously ran
-      # only test:a11y, so none of it gated a publish: a build whose KEM no
-      # longer agreed on a shared secret could ship as long as the page
-      # passed axe.
+      # Every correctness suite must run; a zero-test success is not a gate.
       - name: Unit tests
-        run: npm test
+        run: |
+          mkdir -p .local
+          npm test -- --reporter=json --outputFile=.local/unit-results.json
+          node -e "const r=require('./.local/unit-results.json'); if (!(r.numTotalTests > 0) || r.numFailedTests) process.exit(1); console.log('Passed unit tests:', r.numTotalTests)"
+
+      - name: Source-owned bibliography
+        run: npm run sources:check
 
       - run: npm run build
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Accessibility gate (axe-core, WCAG A/AA)
         run: npm run test:a11y
+
+      - name: Source mutation acceptance
+        id: frost-mutations
+        run: |
+          rm -f docs/frost-mutation-evidence.json
+          npm run test:frost-mutations
+
+      - name: Preserve generated mutation evidence
+        if: always() && steps.frost-mutations.outcome != 'skipped'
+        uses: actions/upload-artifact@v6
+        with:
+          name: frost-mutation-evidence
+          path: docs/frost-mutation-evidence.json
+          if-no-files-found: error
 
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -129,8 +146,7 @@ jobs:
           # and the site would keep serving the previous build. Ask for it explicitly;
           # a workflow_dispatch through the API is not suppressed. The dispatched run
           # is the same gate-then-deploy pipeline, so a bad merge still ships nothing.
-          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            || echo "::warning::deploy dispatch failed; run deploy.yml by hand"
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

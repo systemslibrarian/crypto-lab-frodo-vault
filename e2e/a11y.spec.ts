@@ -1,128 +1,89 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { auditControlNames, formatControlNameFailures } from './control-names';
+import { expect, test } from '@playwright/test';
+import { boot, NARROW, openDisclosures, openTab, scan, TABS, watchPageErrors } from './gate';
 
 /**
- * WCAG regression gate. Deploys are already gated on the NIST KAT vectors;
- * this gates them on accessibility the same way. Scans the full page in both
- * themes with every collapsible / hidden region revealed.
- *
- * The seven exhibits are ARIA tabpanels: only the active one is shown, the
- * rest carry the `hidden` attribute (and lack `.visible`). To scan every
- * exhibit's markup we reveal all panels up front, open every <details>
- * (the "reality" panels), open every class-toggled `.collapsible-body`, and
- * neutralize animation/transition so nothing is scanned mid-flight.
+ * Production-build WCAG gate at desktop and phone widths. Every tab is opened
+ * through navigation; disclosures through summaries/buttons; computed/error
+ * outputs through the controls that produce them. Nothing is force-revealed.
  */
+for (const viewport of [{ width: 1280, height: 900 }, NARROW]) {
+  for (const tab of TABS) {
+    test(`WCAG ${tab}: reachable states at ${viewport.width}px`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await page.setViewportSize(viewport);
+      const errors = watchPageErrors(page);
+      await boot(page);
+      await openTab(page, tab);
+      await scan(page, `${tab} closed / ${viewport.width}`);
+      await openDisclosures(page, tab);
+      await scan(page, `${tab} disclosures / ${viewport.width}`);
 
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-
-async function neutralizeMotion(page: Page): Promise<void> {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const matches = await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  expect(matches).toBe(true);
-  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
-}
-
-async function revealAll(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    // Open every <details> (reality panels).
-    for (const d of document.querySelectorAll('details')) {
-      (d as HTMLDetailsElement).open = true;
-    }
-    // Reveal every ARIA tabpanel: drop the `hidden` attribute and add the
-    // display-granting `.visible` class so all seven exhibits render.
-    for (const p of document.querySelectorAll<HTMLElement>('.panel')) {
-      p.removeAttribute('hidden');
-      p.classList.add('visible');
-    }
-    // Open every class-toggled collapsible body (glossary, decision tree, etc.).
-    for (const c of document.querySelectorAll<HTMLElement>('.collapsible-body')) {
-      c.classList.add('open');
-    }
-    // Clear any residual inline display:none.
-    for (const el of document.querySelectorAll<HTMLElement>('[style*="display"]')) {
-      if (el.style && el.style.display === 'none') el.style.display = '';
-    }
-  });
-}
-
-/**
- * WCAG 1.4.11 (non-text contrast) regression for text-entry control boundaries.
- * Axe does not flag low-contrast control borders, so we measure them directly:
- * every visible select/number-input's rendered border color must reach 3:1
- * against both the control's own fill and the first opaque ancestor surface
- * behind it. Translucent colors are composited against those surfaces first.
- */
-async function minimumControlBoundaryRatio(page: Page): Promise<number> {
-  return page
-    .locator('select:visible, input[type="number"]:visible')
-    .evaluateAll((elements) => {
-      const parse = (value: string): { c: number[]; a: number } => {
-        const n = (value.match(/[\d.]+/g) ?? ['0', '0', '0']).map(Number);
-        return { c: n.slice(0, 3), a: n[3] ?? 1 };
-      };
-      const luminance = (parts: number[]): number => {
-        const c = parts.map((part) => {
-          const v = part / 255;
-          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * (c[0] ?? 0) + 0.7152 * (c[1] ?? 0) + 0.0722 * (c[2] ?? 0);
-      };
-      const ratio = (a: number[], b: number[]): number => {
-        const [la, lb] = [luminance(a), luminance(b)];
-        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-      };
-      const composite = (fg: number[], alpha: number, bg: number[]): number[] =>
-        fg.map((v, i) => v * alpha + (bg[i] ?? 0) * (1 - alpha));
-      const surfaceBehind = (el: Element): number[] => {
-        for (let node = el.parentElement; node; node = node.parentElement) {
-          const bg = parse(getComputedStyle(node).backgroundColor);
-          if (bg.a >= 1) return bg.c;
+      if (tab === 'lwe') {
+        await page.locator('#gen-samples').click();
+        await expect(page.locator('#panel-lwe table:not(.bridge-table) tbody tr')).toHaveCount(5);
+        await scan(page, 'LWE sampled equations');
+        await page.locator('#solve-noisy').click();
+        await scan(page, 'LWE noisy solve');
+        await page.locator('[data-collapse="glossary"]').click();
+        await expect(page.locator('#glossary')).toBeVisible();
+        await scan(page, 'glossary open');
+      } else if (tab === 'keygen') {
+        await page.locator('#param-select').selectOption('frodo640');
+        await page.locator('#run-keygen').click();
+        await expect(page.locator('#run-keygen')).toBeEnabled({ timeout: 60_000 });
+        await scan(page, 'real eFrodoKEM keypair');
+      } else if (tab === 'kem') {
+        await page.locator('#kem-encap').click();
+        await scan(page, 'KEM missing key');
+        for (const action of ['#kem-gen', '#kem-encap', '#kem-decap']) {
+          await page.locator(action).click();
+          await expect(page.locator(action)).toBeEnabled({ timeout: 60_000 });
         }
-        return [255, 255, 255];
-      };
-      return Math.min(
-        ...elements.map((el) => {
-          const style = getComputedStyle(el);
-          const exterior = surfaceBehind(el);
-          const bg = parse(style.backgroundColor);
-          const fill = bg.a >= 1 ? bg.c : composite(bg.c, bg.a, exterior);
-          const b = parse(style.borderTopColor);
-          const border = b.a >= 1 ? b.c : composite(b.c, b.a, fill);
-          return Math.min(ratio(border, fill), ratio(border, exterior));
-        }),
-      );
+        await scan(page, 'KEM successful round trip');
+        await page.locator('#kem-tamper').click();
+        await page.locator('#kem-decap').click();
+        await expect(page.locator('#kem-decap')).toBeEnabled({ timeout: 60_000 });
+        await scan(page, 'KEM implicit rejection');
+      } else if (tab === 'compare') {
+        await page.locator('#run-hybrid').click();
+        await expect(page.locator('#run-hybrid')).toBeEnabled({ timeout: 60_000 });
+        await scan(page, 'hybrid output');
+      } else if (tab === 'errors') {
+        await page.locator('#sample-errors').click();
+        await expect(page.locator('.histogram .hist-row')).toHaveCount(21);
+        await page.locator('#run-fail-chart').click();
+        await expect(page.locator('.fail-chart .fail-row')).toHaveCount(8);
+        await scan(page, 'Frodo sampled errors and exact toy failure chart');
+        await page.locator('#frost-remove-dither').check();
+        await scan(page, 'Frost removed dither');
+        await page.locator('#frost-remove-dither').uncheck();
+        await page.locator('#frost-component').selectOption('v');
+        await scan(page, 'Frost ePrint V quantization');
+        await page.locator('#frost-source').selectOption('ngcc-kem20-20260630');
+        await scan(page, 'Frost NGCC V quantization');
+      } else if (tab === 'frost') {
+        await page.locator('#frost-run-pke').click();
+        await expect(page.locator('#frost-run-pke')).toBeEnabled();
+        await expect(page.locator('#frost-pke-result')).toHaveAttribute('data-verdict', 'pass');
+        await scan(page, 'Frost toy PKE success');
+        await openDisclosures(page, 'frost');
+        await scan(page, 'Frost toy PKE computed matrices and margin disclosures');
+        for (const fault of ['excess-noise', 'hash', 'hash-encaps', 'hash-decaps']) {
+          await page.locator('#frost-pke-fault').selectOption(fault);
+          await page.locator('#frost-run-pke').click();
+          await expect(page.locator('#frost-run-pke')).toBeEnabled();
+          await expect(page.locator('#frost-pke-result')).toHaveAttribute('data-verdict', 'fail');
+          await scan(page, `Frost toy PKE ${fault}`);
+          if (fault === 'excess-noise') {
+            await openDisclosures(page, 'frost');
+            await scan(page, 'Frost excess-noise trace disclosures');
+          }
+        }
+        await page.locator('#frost-run-e8').click();
+        await expect(page.locator('#frost-run-e8')).toBeEnabled();
+        await scan(page, 'Frost E8 comparison');
+      }
+      expect(errors, errors.join('\n')).toEqual([]);
     });
+  }
 }
-
-async function scan(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  const summary = results.violations.map((v) => ({
-    id: v.id,
-    impact: v.impact,
-    help: v.help,
-    nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
-  }));
-  expect(summary).toEqual([]);
-
-  // axe's `label` rule accepts a bare `placeholder` as an accessible name, so a
-  // deleted label can leave this gate green. See `control-names.ts`.
-  expect(
-    formatControlNameFailures(await auditControlNames(page)),
-    'form controls named only by placeholder/title'
-  ).toEqual([]);
-}
-
-async function runSuite(page: Page): Promise<void> {
-  await expect(page.locator('h1')).toBeVisible();
-  await revealAll(page);
-  await neutralizeMotion(page);
-  expect(await minimumControlBoundaryRatio(page)).toBeGreaterThanOrEqual(3);
-  await scan(page);
-}
-
-test('no WCAG A/AA violations in dark theme', async ({ page }) => {
-  await page.goto('.');
-  await runSuite(page);
-});
-

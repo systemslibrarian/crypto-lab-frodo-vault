@@ -7,9 +7,8 @@
   --ink1: #b9c8df;
   --ink2: #8da3c3;
   --line: #2f3f58;
-  /* text-entry control boundary — WCAG 1.4.11 needs >=3:1; this reaches 3.8:1
-     on the --bg1 fill and on the gradient page surface behind it. */
-  --line-control: #5f7391;
+  /* Painted control boundaries retain >=3:1 against the sampled page gradients. */
+  --line-control: #859fbe;
   --accent: #4de6b2;
   --accent-soft: rgba(77, 230, 178, 0.16);
   --warn: #ffd36a;
@@ -22,6 +21,70 @@
   --serif: "Libre Baskerville", Georgia, serif;
 
   --chip-on-accent: #062117;
+}
+
+/* Frost panels reuse the lab palette. Charts show computed discrete data. */
+.frost-noise, .frost-trace, .frost-matrix, .grid-two > * { min-width: 0; }
+.frost-noise { border-left: 1px solid var(--line); padding-left: 1rem; }
+.frost-noise p { font-size: .92rem; }
+.frost-controls { display: grid; gap: .45rem; margin: 1rem 0; }
+.frost-controls > select { width: 100%; min-width: 0; border-radius: 8px; }
+.frost-control-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.frost-control-pair input { width: 6rem; }
+.frost-toggle { display: flex; gap: .6rem; align-items: flex-start; margin-top: .4rem; color: var(--warn); }
+.frost-toggle input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; accent-color: var(--accent); margin: .25rem 0 0; }
+.frost-steps { padding-left: 1.3rem; }
+.frost-steps li { margin-bottom: .7rem; }
+.frost-chart { display: block; width: 100%; height: auto; background-color: var(--bg1); border-radius: 8px; margin: .6rem 0; }
+.frost-chart text { fill: var(--ink1); font: 12px var(--sans); }
+.frost-axis { fill: none; stroke: var(--ink2); stroke-width: 1; }
+.frost-bar, .frost-dot { fill: var(--accent); }
+.frost-result { padding: .85rem; margin: 1rem 0; border: 1px solid var(--line-control); border-left: 4px solid var(--accent); border-radius: 9px; background-color: var(--bg1); color: var(--ink0); }
+.frost-result p:last-child { margin-bottom: 0; }
+.frost-warning { border-left-color: var(--warn); }
+.frost-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .7rem; margin: 0; }
+.frost-metrics div { display: grid; gap: .25rem; }
+.frost-metrics dt { font-size: .84rem; color: var(--ink1); }
+.frost-metrics dd { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--ink0); font-variant-numeric: tabular-nums; }
+.frost-caption, .frost-source-note { font-size: .88rem; color: var(--ink1); }
+.frost-noise details, #panel-frost details { padding: .65rem 0; border-top: 1px solid var(--line); }
+.frost-noise summary, #panel-frost summary { cursor: pointer; font-weight: 600; color: var(--ink0); }
+summary:focus-visible, .table-wrap:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.frost-jump-links { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; }
+.frost-model-label { border-left: 3px solid var(--warn); padding-left: .8rem; color: var(--ink0); }
+.frost-pke-controls input { width: 7rem; }
+.frost-pke-controls select { border-radius: 8px; max-width: 100%; }
+.frost-equation { font-family: var(--mono); padding: .8rem; background-color: var(--bg2); border-radius: 8px; color: var(--ink0); }
+.frost-matrix-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.frost-matrix { margin: .8rem 0; }
+.frost-matrix td { font-family: var(--mono); font-size: .8rem; }
+.frost-matrix caption, #panel-frost table caption { text-align: left; font-weight: 600; color: var(--ink0); padding: .5rem 0; }
+.frost-margin { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; padding: 1rem; background-color: var(--bg2); border-radius: 9px; }
+.frost-margin strong { font-size: 1.6rem; color: var(--ink0); }
+#frost-negative-claim { color: var(--warn); border-left: 3px solid var(--warn); padding: .6rem .8rem; }
+.frost-cosets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; }
+.frost-cosets > div { background-color: var(--bg2); border: 1px solid var(--line); padding: 1rem; border-radius: 8px; }
+.frost-slider { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; align-items: center; }
+.frost-slider label { grid-column: 1 / -1; }
+.frost-slider input[type='range'] { width: 100%; height: 28px; padding: 0; accent-color: var(--accent); }
+.frost-size-bars, .frost-rate-bars { display: grid; gap: .7rem; margin: 1rem 0; }
+.frost-size-bars > div { display: grid; grid-template-columns: 130px 1fr 100px; gap: .75rem; align-items: center; }
+.frost-rate-bars > div { display: grid; grid-template-columns: 35px 1fr 75px; gap: .75rem; align-items: center; }
+.frost-size-track { display: block; height: 1rem; background-color: var(--bg2); border: 1px solid var(--line-control); border-radius: 4px; overflow: hidden; }
+.frost-size-track > span { display: block; height: 100%; width: var(--w); background-color: var(--accent); }
+#frost-findings td:last-child { min-width: 18rem; }
+#frost-findings td, #frost-findings th { vertical-align: top; }
+.frost-reading { display: block; }
+.frost-reading li { margin-bottom: 1.2rem; }
+.frost-reading a { overflow-wrap: anywhere; }
+.frost-reading p { margin: .35rem 0; }
+#panel-frost a, .frost-noise a, .frost-reading a { text-decoration: underline; text-underline-offset: .15em; }
+@media (max-width: 640px) {
+  .frost-noise { border-left: 0; border-top: 1px solid var(--line); padding: 1rem 0 0; }
+  .frost-cosets, .frost-matrix-grid, .frost-slider { grid-template-columns: minmax(0,1fr); }
+  .frost-slider button { justify-self: start; }
+  .frost-size-bars > div { grid-template-columns: minmax(0,1fr) 95px; }
+  .frost-size-bars > div > span:first-child { grid-column: 1 / -1; }
 }
 
 html[data-theme='light'] {
@@ -103,6 +166,7 @@ a {
 }
 
 .shell {
+  grid-template-columns: minmax(0, 1fr);
   width: min(1180px, calc(100% - 2rem));
   margin: 1.5rem auto 2.5rem;
   display: grid;
@@ -194,7 +258,7 @@ button,
 select,
 input {
   border-radius: 999px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-control);
   background-color: var(--bg1);
   color: var(--ink1);
   font: 600 0.9rem var(--sans);
@@ -293,8 +357,7 @@ html[data-theme='light'] .card {
 select,
 input[type='number'] {
   padding: 0.45rem 0.7rem;
-  /* Form fields are found by their boundary, so it must clear WCAG 1.4.11's
-     3:1 — buttons/tabs keep the softer --line (their fill + label carry them). */
+  /* Painted control boundaries must clear WCAG 1.4.11 at 3:1. */
   border-color: var(--line-control);
 }
 
@@ -509,12 +572,7 @@ a:focus-visible {
     padding: 0.45rem 0.75rem;
   }
 
-  /* Responsive table wrapper */
-  table {
-    display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
+  /* Named, keyboard-focusable .table-wrap regions own narrow-screen scrolling. */
 
   code {
     font-size: 11px;
@@ -655,7 +713,7 @@ blockquote footer {
 .kbd-hint {
   margin: 0;
   font-size: 0.75rem;
-  color: var(--ink2);
+  color: var(--ink1);
   text-align: right;
 }
 
@@ -1531,3 +1589,6 @@ html[data-theme='light'] .ev-statement { background-color: rgba(5, 80, 174, 0.12
   letter-spacing: 0.05em;
   color: var(--ink2);
 }
+
+/* Grid tracks must shrink so wide tables scroll within their own regions. */
+.shell > *, .panel, .card { min-width: 0; max-width: 100%; }

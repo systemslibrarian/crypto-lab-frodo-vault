@@ -19,6 +19,7 @@ import { limitedEncapsulation, ciphertextCount, MAX_CIPHERTEXTS, REUSABLE_PARAME
 // ============================================================================
 
 import './style.css';
+import { renderFrostNoisePanel, renderFrostStaticPanels, renderFrostReading, attachFrostNoiseControls, renderFrostInteractivePanels, attachFrostInteractiveControls } from './frost/ui';
 import {
   type LweSample,
   type FrodoId,
@@ -37,9 +38,9 @@ import {
 } from './math';
 import { getFrodoKem, getMlKem768, bytesEqual, statsMs } from './frodo-kem';
 
-type TabId = 'lwe' | 'keygen' | 'kem' | 'compare' | 'errors' | 'landscape' | 'divide';
+type TabId = 'lwe' | 'keygen' | 'kem' | 'compare' | 'errors' | 'frost' | 'landscape' | 'divide';
 
-const TABS: TabId[] = ['lwe', 'keygen', 'kem', 'compare', 'errors', 'landscape', 'divide'];
+const TABS: TabId[] = ['lwe', 'keygen', 'kem', 'compare', 'errors', 'frost', 'landscape', 'divide'];
 
 type OpStats = { median: number; min: number; max: number };
 type SchemeStats = { keygen: OpStats; encaps: OpStats; decaps: OpStats; loadMs: number };
@@ -54,6 +55,7 @@ const OBJECTIVES: Record<TabId, string> = {
   kem: 'How do two parties derive the same secret without ever sending it?',
   compare: 'What does FrodoKEM actually pay — in bytes and milliseconds — to avoid ring structure?',
   errors: 'Why must the error be small enough to decode yet random enough to hide the secret?',
+  frost: 'Can public quantization supply the error, and how does an eight-dimensional decoder help recover a message?',
   landscape: 'If FrodoKEM is so conservative, why is it not the default KEM?',
   divide: 'Why do NIST and China disagree about whether to trust algebraic structure?',
 };
@@ -78,6 +80,11 @@ const TAKEAWAYS: Record<TabId, string[]> = {
   errors: [
     'Errors must stay well inside ±q/4-ish bounds so the message still decodes — too big and decryption fails.',
     'They must also be drawn from a wide enough distribution to hide s; correctness and security pull in opposite directions.',
+  ],
+  frost: [
+    'Public dither makes quantization error uniform over a precise interval with mean one half; it does not remove the need for secret randomness in S and R.',
+    'Dither compensation cancels the main matrix product, leaving a computable total error that an E8 decoder can tolerate.',
+    'A toy round trip does not validate a preprint, reference implementation, or production security claim.',
   ],
   landscape: [
     'FrodoKEM is the conservative, structure-free option — valuable for long-horizon secrets, not for bandwidth-constrained defaults.',
@@ -176,6 +183,9 @@ const MISCONCEPTIONS: Array<{ wrong: string; right: string }> = [
 
 function tabFromHash(): TabId | null {
   const h = location.hash.replace('#', '');
+  if (h === 'frost-error-panel') return 'errors';
+  if (['frost-pke', 'frost-e8', 'frost-sizes', 'frost-honesty'].includes(h)) return 'frost';
+  if (h.startsWith('panel-') && TABS.includes(h.slice(6) as TabId)) return h.slice(6) as TabId;
   return TABS.includes(h as TabId) ? (h as TabId) : null;
 }
 
@@ -383,7 +393,7 @@ function renderToyRealBridge(): string {
   return `<article class="card">
     <h3>From this toy to real FrodoKEM</h3>
     <p>Exhibit 1 is a <em>conceptual slice</em>, not a shrunk-down FrodoKEM. Here is exactly what each toy symbol becomes at full scale (Exhibits 2–4 run the right column for real):</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Toy and full Frodo parameter comparison">
       <table class="bridge-table">
         <caption class="sr-only">Mapping from the toy LWE demo to real FrodoKEM</caption>
         <thead><tr><th scope="col">Toy LWE demo (this exhibit)</th><th scope="col">Real FrodoKEM</th></tr></thead>
@@ -482,7 +492,7 @@ function renderKemFlow(match: boolean | null): string {
   </div>`;
 }
 
-function render(): void {
+function render(scrollTab = true): void {
   const params = FRODO[state.selectedParam];
   const coefficientBits = Math.ceil(Math.log2(params.q));
   const computedPublicKeyBytes = 16 + (params.n * 8 * coefficientBits) / 8;
@@ -517,8 +527,9 @@ function render(): void {
       <button class="tab ${state.activeTab === 'kem' ? 'active' : ''}" data-tab="kem" role="tab" id="tab-kem" aria-selected="${state.activeTab === 'kem'}" aria-controls="panel-kem">3. Encap / Decap</button>
       <button class="tab ${state.activeTab === 'compare' ? 'active' : ''}" data-tab="compare" role="tab" id="tab-compare" aria-selected="${state.activeTab === 'compare'}" aria-controls="panel-compare">4. Frodo vs ML-KEM</button>
       <button class="tab ${state.activeTab === 'errors' ? 'active' : ''}" data-tab="errors" role="tab" id="tab-errors" aria-selected="${state.activeTab === 'errors'}" aria-controls="panel-errors">5. Error Distribution</button>
-      <button class="tab ${state.activeTab === 'landscape' ? 'active' : ''}" data-tab="landscape" role="tab" id="tab-landscape" aria-selected="${state.activeTab === 'landscape'}" aria-controls="panel-landscape">6. PQ Landscape</button>
-      <button class="tab ${state.activeTab === 'divide' ? 'active' : ''}" data-tab="divide" role="tab" id="tab-divide" aria-selected="${state.activeTab === 'divide'}" aria-controls="panel-divide">7. The Global Divide</button>
+      <button class="tab ${state.activeTab === 'frost' ? 'active' : ''}" data-tab="frost" role="tab" id="tab-frost" aria-selected="${state.activeTab === 'frost'}" aria-controls="panel-frost">6. MAMBA-Frost</button>
+      <button class="tab ${state.activeTab === 'landscape' ? 'active' : ''}" data-tab="landscape" role="tab" id="tab-landscape" aria-selected="${state.activeTab === 'landscape'}" aria-controls="panel-landscape">7. PQ Landscape</button>
+      <button class="tab ${state.activeTab === 'divide' ? 'active' : ''}" data-tab="divide" role="tab" id="tab-divide" aria-selected="${state.activeTab === 'divide'}" aria-controls="panel-divide">8. The Global Divide</button>
     </nav>
     <p class="kbd-hint" aria-hidden="true">Navigate: <kbd>←</kbd> <kbd>→</kbd> arrow keys</p>
 
@@ -582,7 +593,7 @@ function render(): void {
         </div>
       </article>
 
-      <article class="card table-wrap">
+      <article class="card table-wrap" tabindex="0" role="region" aria-label="LWE sample equations">
         <h3>Generated samples (a, b)</h3>
         <table>
           <caption class="sr-only">LWE sample equations</caption>
@@ -641,7 +652,7 @@ function render(): void {
       <article class="card grid-two">
         <div>
           <h3>Real FrodoKEM sizes</h3>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Key generation size calculation">
             <table>
               <caption class="sr-only">FrodoKEM parameter sizes</caption>
               <thead><tr><th scope="col">Set</th><th scope="col">Public key</th><th scope="col">Private key</th><th scope="col">NIST target</th><th scope="col">Core-SVP quantum<sup class="cite">&Dagger;</sup></th></tr></thead>
@@ -678,7 +689,7 @@ function render(): void {
       <article class="card">
         <h3>Why are FrodoKEM keys so large?</h3>
         <p>Each key's byte count derives directly from the matrix dimensions<sup class="cite"><a href="#ref-4">[4]</a></sup>:</p>
-        <div class="size-calc"><span class="calc-label">pk</span> = seed_A + B matrix = 16 + n × n̄ × ⌈log₂(q)⌉/8
+        <div class="size-calc" tabindex="0" role="region" aria-label="FrodoKEM byte-count calculations"><span class="calc-label">pk</span> = seed_A + B matrix = 16 + n × n̄ × ⌈log₂(q)⌉/8
 <span class="calc-label">e${params.label}:</span> 16 + ${params.n} × 8 × ${coefficientBits}/8 = <span class="calc-result">${computedPublicKeyBytes.toLocaleString()} bytes ${publicKeyCheck}</span>
 
 <span class="calc-label">sk</span> = s + pk + S matrix + pkh
@@ -772,7 +783,7 @@ function render(): void {
         </details>
       </article>
 
-      <article class="card table-wrap">
+      <article class="card table-wrap" tabindex="0" role="region" aria-label="Frodo and ML-KEM comparison">
         <table>
           <caption class="sr-only">eFrodoKEM-976-AES vs ML-KEM-768 comparison</caption>
           <thead>
@@ -877,6 +888,9 @@ function render(): void {
               .join('')}
           </div>
         </div>
+        ${renderFrostNoisePanel()}
+      </article>
+      <article class="card">
         <div>
           <h3>Error comparison table</h3>
           <table>
@@ -912,11 +926,24 @@ function render(): void {
       ${renderTakeaway('errors')}
     </section>
 
+    <section class="panel ${state.activeTab === 'frost' ? 'visible' : ''}" id="panel-frost" role="tabpanel" aria-labelledby="tab-frost" ${state.activeTab !== 'frost' ? 'hidden' : ''}>
+      ${renderObjective('frost')}
+      <article class="card frost-intro">
+        <h2>MAMBA-Frost: Learning With Quantization</h2>
+        <p>A small rounding error can hide a secret equation while still leaving enough room to recover a message. Explore how public shifts produce that error, then follow the arithmetic through a complete toy encryption and decoding experiment.</p>
+        <p class="frost-model-label"><strong>faithful toy model of a 2026 preprint — not conformance-tested</strong></p>
+        <nav class="frost-jump-links" aria-label="MAMBA-Frost panels"><a href="#frost-error-panel">Error source beside Frodo</a><a href="#frost-pke">Toy round trip</a><a href="#frost-e8">E8 decoding</a><a href="#frost-sizes">Sizes and versions</a><a href="#frost-honesty">Honesty and findings</a></nav>
+      </article>
+      ${renderFrostInteractivePanels()}
+      ${renderFrostStaticPanels()}
+      ${renderTakeaway('frost')}
+    </section>
+
     <section class="panel ${state.activeTab === 'landscape' ? 'visible' : ''}" id="panel-landscape" role="tabpanel" aria-labelledby="tab-landscape" ${state.activeTab !== 'landscape' ? 'hidden' : ''}>
       ${renderObjective('landscape')}
       <article class="card">
         <h2>FrodoKEM in the PQ KEM landscape <span class="badge badge-real">Published data</span></h2>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Post-quantum family comparison">
           <table>
             <caption class="sr-only">Post-quantum KEM landscape comparison</caption>
             <thead><tr><th scope="col">KEM</th><th scope="col">Basis</th><th scope="col">Standards status</th><th scope="col">Key size</th><th scope="col">Speed</th></tr></thead>
@@ -977,7 +1004,7 @@ function render(): void {
 
       <article class="card">
         <h2>Two Philosophies, One Problem <span class="badge badge-real">Sourced analysis</span></h2>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Standards and algorithm comparison">
           <table class="divide-table">
             <caption class="sr-only">Structured vs structureless lattice comparison</caption>
             <thead>
@@ -1086,7 +1113,9 @@ function render(): void {
       <p>Most explanations of FrodoKEM focus on its difference from ML-KEM: no ring structure. This demo shows the concrete cost of that conservatism — a 15,632-byte public key versus 1,184 bytes — and lets you explore why the error distribution is the real engineering bottleneck. The toy LWE exhibit makes visible how adding a single unit of noise to a solvable linear system makes it inconsistent, which is exactly the hardness guarantee that secures the full-scale scheme.</p>
     </section>
 
-    <section class="references-section" id="references">
+  </main>
+  ${renderFrostReading()}
+    <section class="references-section shell" id="references">
       <h2>Sources & References</h2>
       <div class="impl-note">
         <strong>Implementation note:</strong> Exhibits 2–4 run real FrodoKEM and ML-KEM-768 from <a href="https://github.com/open-quantum-safe/liboqs" target="_blank" rel="noopener">liboqs</a> compiled to WebAssembly (via the <code>@oqs/liboqs-js</code> package), using the eFrodoKEM-*-AES variants whose sizes match the tables above. Keygen, encapsulation, decapsulation, the tamper test, the timing benchmark, and the hybrid derivation are genuine cryptographic operations. The first-principles LWE solver (Exhibit 1) and error sampling (Exhibit 5) are deliberately toy-scale teaching models. To secure real data, integrate liboqs or PQClean directly rather than copying this UI.
@@ -1100,7 +1129,7 @@ function render(): void {
         <li id="ref-6">Lyubashevsky, V., Peikert, C., Regev, O. (2010). "On Ideal Lattices and Learning with Errors Over Rings." <em>EUROCRYPT 2010</em>, LNCS 6110, pp. 1–23. <a href="https://doi.org/10.1007/978-3-642-13190-5_1" target="_blank" rel="noopener">doi:10.1007/978-3-642-13190-5_1</a></li>
         <li id="ref-7">Institute of Commercial Cryptography Standards / 商用密码标准研究院 (2025). "关于开展新一代商用密码算法征集活动的公告" ("Announcement on launching the solicitation of next-generation commercial cryptographic algorithms"), February 5, 2025, issued under the work arrangements of the Cryptography Industry Standardization Technical Committee (密码行业标准化技术委员会). <a href="https://www.niccs.org.cn/symmbzyjy/tzgg/pc/content/1937422988373135360/content_1937422988373135360.html" target="_blank" rel="noopener">niccs.org.cn</a></li>
         <li id="ref-8">Chen, L. (2026). "China likely to have standards for post-quantum cryptography in 3 years, expert says." <em>Reuters</em>, Beijing, March 19, 2026 — Wang Xiaoyun's remarks on structureless lattice cryptography, made on the sidelines of the National People's Congress; the quotation above is the wire story's translation. <a href="https://www.yahoo.com/news/articles/china-likely-standards-post-quantum-035603345.html" target="_blank" rel="noopener">Reuters wire story</a></li>
-        <li id="ref-9">Wang, A., Zheng, Z., Zhao, C., Qiu, Z., Zeng, G., Yuan, Y., Mu, C., Wang, X. (2024). "Scloud+: a Lightweight LWE-based KEM without Ring/Module Structure." <em>SSR 2024</em>; IACR ePrint 2024/1306 (revised November 30, 2024). <a href="https://eprint.iacr.org/2024/1306" target="_blank" rel="noopener">eprint.iacr.org/2024/1306</a></li>
+        <li id="ref-9">Wang, A., Zheng, Z., Zhao, C., Qiu, Z., Zeng, G., Yuan, Y., Mu, C., Wang, X. (2025). "Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure." <em>Security Standardisation Research, SSR 2024</em>, LNCS 15559, pp. 147–174. <a href="https://doi.org/10.1007/978-3-031-87541-0_7" target="_blank" rel="noopener">doi:10.1007/978-3-031-87541-0_7</a>; <a href="https://eprint.iacr.org/2024/1306" target="_blank" rel="noopener">author preprint</a></li>
         <li id="ref-10">ISO/IEC (2026). "Information technology — Security techniques — Encryption algorithms — Part 2: Asymmetric ciphers — Amendment 2." <em>ISO/IEC 18033-2:2006/Amd 2:2026</em>, Edition 1, June 2026 (ISO/IEC JTC 1/SC 27). <a href="https://www.iso.org/standard/86890.html" target="_blank" rel="noopener">iso.org/standard/86890</a></li>
         <li id="ref-11">Bundesamt für Sicherheit in der Informationstechnik (BSI) (2026). "Kryptographische Verfahren: Empfehlungen und Schlüssellängen." <em>Technische Richtlinie TR-02102-1</em>, Version 2026-01, January 23, 2026 — recommends FrodoKEM-976 and FrodoKEM-1344 for long-term protection of confidential information, in combination with a classical key-agreement mechanism. <a href="https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/TechnischeRichtlinien/TR02102/BSI-TR-02102.pdf?__blob=publicationFile" target="_blank" rel="noopener">bsi.bund.de (German)</a>; <a href="https://bsi.bund.de/dok/TR-02102-en" target="_blank" rel="noopener">English courtesy translation</a></li>
         <li id="ref-12">European Cybersecurity Certification Group, Sub-group on Cryptography (2026). "Agreed Cryptographic Mechanisms," Version 3.0, December 2026, published by ENISA — Section 5.4 lists FrodoKEM and eFrodoKEM [ISO18033-2-Amd-2] as recommended, with notes that LWE/MLWE KEMs should not be used standalone (note 62) and that FrodoKEM-1344 or FrodoKEM-976 should be used (note 64). <a href="https://certification.enisa.europa.eu/publications/eucc-guidelines-cryptography_en" target="_blank" rel="noopener">certification.enisa.europa.eu</a></li>
@@ -1108,14 +1137,16 @@ function render(): void {
         <li id="ref-14">Legion of the Bouncy Castle (2026). Release notes, Bouncy Castle Java version 1.85 — its implementation of ISO/IEC 18033-2:2006/Amd 2:2026, Clause 14, records that the standard specifies eight FrodoKEM parameter sets at the 976 and 1344 levels (OIDs 1.0.18033.2.2.7.1–.8). Cited because ISO's free preview of the amendment stops before Clause 14. <a href="https://github.com/bcgit/bc-java/blob/main/docs/releasenotes.md" target="_blank" rel="noopener">github.com/bcgit/bc-java</a></li>
       </ol>
     </section>
-  </main>
   `;
 
+  attachFrostNoiseControls(appRoot, () => render(false));
+  attachFrostInteractiveControls(appRoot, () => render(false));
   appRoot.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       state.activeTab = button.dataset.tab as TabId;
       history.pushState(null, '', '#' + state.activeTab);
       render();
+      appRoot.querySelector<HTMLButtonElement>('#tab-' + state.activeTab)?.focus({ preventScroll: true });
     });
   });
 
@@ -1525,7 +1556,7 @@ function render(): void {
   const activeTabBtn = appRoot.querySelector<HTMLButtonElement>('.tab.active');
   // Honour prefers-reduced-motion (WCAG 2.3.3): jump instead of animating.
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  activeTabBtn?.scrollIntoView({
+  if (scrollTab) activeTabBtn?.scrollIntoView({
     behavior: reduceMotion ? 'auto' : 'smooth',
     block: 'nearest',
     inline: 'nearest',
@@ -1536,7 +1567,9 @@ window.addEventListener('popstate', () => {
   const t = tabFromHash();
   if (t && t !== state.activeTab) {
     state.activeTab = t;
-    render();
+    render(false);
+    const target = document.getElementById(location.hash.slice(1));
+    target?.scrollIntoView({ block: 'start' });
   }
 });
 

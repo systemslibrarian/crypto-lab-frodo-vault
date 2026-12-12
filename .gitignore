@@ -8,3 +8,6 @@ dist/
 # Review notes kept locally, not part of the shipped demo
 chat*.md
 gem.md
+
+# Generated local mutation process logs; durable summary is in docs/
+.local/

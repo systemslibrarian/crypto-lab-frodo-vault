@@ -1,3 +1,5 @@
+import { assertThisLab } from './identity';
+import { boot } from './gate';
 import { createHash } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -93,7 +95,7 @@ async function setSecret(page: Page, s: [number, number, number]): Promise<void>
 // ───────────────────────────────────────────────────────────────────────────
 
 test('exhibit 1: every generated sample really satisfies b = <a,s> + e mod 97', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   const secret: [number, number, number] = [5, 13, 42];
   await setSecret(page, secret);
   await page.click('#gen-samples');
@@ -113,7 +115,7 @@ test('exhibit 1: every generated sample really satisfies b = <a,s> + e mod 97', 
 });
 
 test('exhibit 1: noiseless elimination recovers exactly the secret the learner entered', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   const secret: [number, number, number] = [17, 3, 91];
   await setSecret(page, secret);
   const { text } = await generateAndSolve(page, '#solve-clean');
@@ -123,7 +125,7 @@ test('exhibit 1: noiseless elimination recovers exactly the secret the learner e
 });
 
 test('exhibit 1: the noisy verdict matches the residuals it prints', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await setSecret(page, [8, 8, 8]);
   await page.locator('#noise-mag').fill('6');
   const { text, rows } = await generateAndSolve(page, '#solve-noisy');
@@ -147,7 +149,7 @@ test('exhibit 1: the noisy verdict matches the residuals it prints', async ({ pa
 });
 
 test('exhibit 1: the noise slider bounds the errors and labels its own regime', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await page.click('#gen-samples');
 
   for (const [mag, label] of [
@@ -167,7 +169,7 @@ test('exhibit 1: the noise slider bounds the errors and labels its own regime', 
 });
 
 test('exhibit 1: guards fire once the samples are cleared', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await page.click('#rand-secret');
   await expect(status(page, 'lwe')).toContainText('Secret randomized to');
 
@@ -190,7 +192,7 @@ test('exhibit 1: guards fire once the samples are cleared', async ({ page }) => 
 
 test('exhibit 1: the animated A·s + e = b really computes b', async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await setSecret(page, [4, 9, 61]);
   await page.locator('#noise-mag').fill('0'); // e = 0 makes the frame exactly checkable
   await page.click('#gen-samples');
@@ -220,7 +222,7 @@ test('exhibit 1: the animated A·s + e = b really computes b', async ({ page }) 
 // ───────────────────────────────────────────────────────────────────────────
 
 test('exhibit 2: the size calculator is arithmetically true for all three sets', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'keygen');
 
   for (const id of Object.keys(SETS) as SetId[]) {
@@ -267,7 +269,7 @@ test('exhibit 2: the size calculator is arithmetically true for all three sets',
 
 test('exhibit 2: real liboqs keygen returns the sizes the page advertises', async ({ page }) => {
   test.setTimeout(240_000);
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'keygen');
 
   for (const id of Object.keys(SETS) as SetId[]) {
@@ -311,7 +313,7 @@ test('exhibit 2: real liboqs keygen returns the sizes the page advertises', asyn
 test('exhibit 3: the KEM round-trip derives one identical secret on both sides', async ({ page }) => {
   test.setTimeout(180_000);
   const set = SETS.frodo976;
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'kem');
 
   await runAndSettle(page, '#kem-gen');
@@ -369,7 +371,7 @@ test('exhibit 3: the KEM round-trip derives one identical secret on both sides',
 test('exhibit 3: a tampered ciphertext reaches implicit rejection and says why', async ({ page }) => {
   test.setTimeout(180_000);
   const set = SETS.frodo976;
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'kem');
 
   await runAndSettle(page, '#kem-gen');
@@ -427,7 +429,7 @@ test('exhibit 3: a tampered ciphertext reaches implicit rejection and says why',
 });
 
 test('restoring the original ciphertext retires the previous result and permits a fresh match', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'kem');
   await runAndSettle(page, '#kem-gen');
   await runAndSettle(page, '#kem-encap');
@@ -457,7 +459,7 @@ test('restoring the original ciphertext retires the previous result and permits 
 });
 
 test('exhibit 3: each step refuses to run out of order and says what is missing', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'kem');
 
   await page.click('#kem-encap');
@@ -474,7 +476,7 @@ test('exhibit 3: each step refuses to run out of order and says what is missing'
 test('exhibit 3: FrodoKEM-1344 encapsulates at its own spec sizes', async ({ page }) => {
   test.setTimeout(180_000);
   const set = SETS.frodo1344;
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'keygen');
   await page.selectOption('#param-select', 'frodo1344');
   await openTab(page, 'kem');
@@ -502,7 +504,7 @@ test('exhibit 3: FrodoKEM-1344 encapsulates at its own spec sizes', async ({ pag
 
 test('exhibit 4: the benchmark headline is the ratio of the medians in its own table', async ({ page }) => {
   test.setTimeout(240_000);
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'compare');
   await runAndSettle(page, '#run-compare');
 
@@ -554,7 +556,7 @@ test('exhibit 4: the benchmark headline is the ratio of the medians in its own t
 
 test('exhibit 4: the hybrid secret really is SHA-256(SS_mlkem ∥ SS_frodo)', async ({ page }) => {
   test.setTimeout(180_000);
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'compare');
   await runAndSettle(page, '#run-hybrid');
 
@@ -583,7 +585,7 @@ test('exhibit 4: the hybrid secret really is SHA-256(SS_mlkem ∥ SS_frodo)', as
 // ───────────────────────────────────────────────────────────────────────────
 
 test('exhibit 5: the histogram bins account for all 1000 samples', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
 
   for (const id of ['frodo976', 'frodo640', 'frodo1344'] as SetId[]) {
     const set = SETS[id];
@@ -614,7 +616,7 @@ test('exhibit 5: the histogram bins account for all 1000 samples', async ({ page
 });
 
 test('exhibit 5: the toy decryption failure it reports is a real decode failure', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'errors');
 
   const line = status(page, 'errors').last();
@@ -655,7 +657,7 @@ test('exhibit 5: the toy decryption failure it reports is a real decode failure'
 });
 
 test('exhibit 5: the chart reports the exact finite toy decoding probabilities', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'errors');
   await page.click('#run-fail-chart');
 
@@ -693,9 +695,9 @@ test('exhibit 5: the chart reports the exact finite toy decoding probabilities',
 // Cross-cutting: navigation and the predict-before-you-run checkpoints
 // ───────────────────────────────────────────────────────────────────────────
 
-test('the seven exhibits are all reachable and deep-linkable', async ({ page }) => {
-  const tabs = ['lwe', 'keygen', 'kem', 'compare', 'errors', 'landscape', 'divide'];
-  await page.goto('.');
+test('the eight exhibits are all reachable and deep-linkable', async ({ page }) => {
+  const tabs = ['lwe', 'keygen', 'kem', 'compare', 'errors', 'frost', 'landscape', 'divide'];
+  await assertThisLab(page, '.');
   await expect(page.locator('[role="tab"]')).toHaveCount(tabs.length);
 
   for (const tab of tabs) {
@@ -709,7 +711,7 @@ test('the seven exhibits are all reachable and deep-linkable', async ({ page }) 
   }
 
   // Deep link straight into an exhibit.
-  await page.goto('#divide');
+  await assertThisLab(page, '#divide');
   await expect(page.locator('#panel-divide')).toBeVisible();
   await expect(page.locator('#panel-lwe')).toBeHidden();
 
@@ -720,7 +722,7 @@ test('the seven exhibits are all reachable and deep-linkable', async ({ page }) 
 });
 
 test('prediction checkpoints grade the answer and explain either way', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   const cases = [
     { tab: 'lwe', id: 'lwe-clean', correct: 'yes', wrong: 'no', explains: 'ordinary linear system' },
     { tab: 'kem', id: 'kem-tamper', correct: 'no', wrong: 'yes', explains: 'Fujisaki' },
@@ -740,7 +742,7 @@ test('prediction checkpoints grade the answer and explain either way', async ({ 
   }
 
   // Correct answers are confirmed, with the same explanation.
-  await page.goto('.');
+  await assertThisLab(page, '.');
   for (const c of cases) {
     await openTab(page, c.tab);
     await page.click(`[data-checkpoint="${c.id}"][data-choice="${c.correct}"]`);
@@ -754,7 +756,7 @@ test('prediction checkpoints grade the answer and explain either way', async ({ 
 test('the comparison and landscape tables print the figures their sources give', async ({
   page,
 }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
 
   // CRYSTALS-Kyber round-3 specification, Table 4: ML-KEM-768 core-SVP is
   // 183 bits classical / 166 quantum (not 181 / 164, which no edition gives).
@@ -804,7 +806,7 @@ test('the comparison and landscape tables print the figures their sources give',
 test('the structureless-bet exhibit credits the published Scloud+ specification', async ({
   page,
 }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'divide');
 
   const panel = page.locator('#panel-divide');
@@ -817,7 +819,7 @@ test('the structureless-bet exhibit credits the published Scloud+ specification'
 });
 
 test('the two ciphertext columns reproduce the ephemeral and salted sizes', async ({ page }) => {
-  await page.goto('.');
+  await assertThisLab(page, '.');
   await openTab(page, 'kem');
   const table = page.getByRole('table', {name: 'Ciphertext size in bytes, including the salt for the reusable variant'});
   await expect(table.getByRole('columnheader', {name: 'eFrodoKEM (runs here)'})).toBeVisible();
@@ -825,4 +827,20 @@ test('the two ciphertext columns reproduce the ephemeral and salted sizes', asyn
     const row = table.getByRole('row').filter({has: page.getByRole('rowheader', { name: String(n), exact: true })});
     await expect(row.getByRole('cell')).toHaveText([`${ephemeral} bytes`, `${salted} bytes`]);
   }
+});
+
+// §4.1d: successful computation with an on-screen confidentiality violation.
+test('test_toy_success_does_not_provide_confidentiality [local negative-claim fixture]', async ({ page }) => {
+  await boot(page);
+  await openTab(page, 'frost');
+  await page.locator('#frost-run-pke').click();
+  await expect(page.locator('#frost-pke-result')).toHaveAttribute('data-verdict', 'pass');
+  const verdicts = page.locator('[data-verdict]:visible');
+  await expect(verdicts).toHaveCount(1);
+  await expect(verdicts).toHaveAttribute('data-verdict', 'pass');
+  await expect(verdicts).toHaveAttribute('data-claim', 'frost-pke-recovery');
+  await expect(page.locator('#frost-secret-matrix')).toBeVisible();
+  await expect(page.locator('#frost-negative-claim')).toBeVisible();
+  await expect(page.locator('#frost-negative-claim')).toContainText('does not provide confidentiality');
+  await expect(page.locator('#frost-negative-claim')).toContainText('secret matrix');
 });
