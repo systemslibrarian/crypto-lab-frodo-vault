@@ -472,9 +472,11 @@ NGCC kem-20 specification (SHA-256 2dec9ef6…a020, verified).
    compare each column with its own target, because the estimator setups differ.
 3. **Unpublished ePrint code.** ePrint Table 3 footnote 1 (p. 14) and Table 5
    (p. 18) show the authors ran a paper-parameter implementation. It has not
-   been published. The requester reports that pqc-mamba.github.io/implementations.html
-   lists every repository as TBD; this session could not reach github.io to
-   check that page. Wording changed from “No ePrint-parameter code or vectors
+   been published. https://pqc-mamba.github.io/implementations.html lists the
+   GitHub repository for Frost, and for every other MAMBA scheme (Viper,
+   Viper+, Copa, Copa+, Phantom), as “TBD”. This was checked on 2026-12-15 from
+   a copy of the page the requester pasted into the session, because the
+   session cannot reach github.io directly. Wording changed from “No ePrint-parameter code or vectors
    exist” to “No code or vectors for the ePrint parameters have been published”.
 4. **Toy expansion note.** ePrint Appendix B.2 (pp. 16–17): matrix A is expanded
    with AES-128 by default (SHAKE128 backend available), and the other XOF calls
