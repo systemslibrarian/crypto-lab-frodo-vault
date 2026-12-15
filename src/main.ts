@@ -38,10 +38,7 @@ import {
   renderCtDiff,
 } from './math';
 import { getFrodoKem, getMlKem768, bytesEqual, statsMs } from './frodo-kem';
-
-type TabId = 'lwe' | 'keygen' | 'kem' | 'compare' | 'errors' | 'frost' | 'landscape' | 'divide';
-
-const TABS: TabId[] = ['lwe', 'keygen', 'kem', 'compare', 'errors', 'frost', 'landscape', 'divide'];
+import { type TabId, tabForHash, hashTarget } from './deep-link';
 
 type OpStats = { median: number; min: number; max: number };
 type SchemeStats = { keygen: OpStats; encaps: OpStats; decaps: OpStats; loadMs: number };
@@ -183,12 +180,24 @@ const MISCONCEPTIONS: Array<{ wrong: string; right: string }> = [
 ];
 
 function tabFromHash(): TabId | null {
-  const h = location.hash.replace('#', '');
-  if (h === 'frost-error-panel') return 'errors';
-  if (['frost-pke', 'frost-e8', 'frost-conformance', 'frost-sizes', 'frost-honesty'].includes(h)) return 'frost';
-  if (h.startsWith('panel-') && TABS.includes(h.slice(6) as TabId)) return h.slice(6) as TabId;
-  return TABS.includes(h as TabId) ? (h as TabId) : null;
+  return tabForHash(location.hash);
 }
+
+/** Land on whatever the hash names (#frost → #panel-frost), below the sticky Crypto Lab bar. */
+function scrollToHashTarget(): void {
+  hashTarget(location.hash, id => document.getElementById(id))?.scrollIntoView({ block: 'start' });
+}
+
+// The shared Crypto Lab bar is sticky, so a target scrolled to the very top sits
+// underneath it. Track its height for html { scroll-padding-top }, which governs
+// both scrollIntoView and the browser's own fragment jumps (same-tab jump links).
+const topbar = document.querySelector<HTMLElement>('.cl-topbar');
+function syncTopbarOffset(): void {
+  const sticky = topbar && ['sticky', 'fixed'].includes(getComputedStyle(topbar).position);
+  document.documentElement.style.setProperty('--cl-topbar-h', sticky ? `${topbar.offsetHeight}px` : '0px');
+}
+syncTopbarOffset();
+if (topbar && 'ResizeObserver' in window) new ResizeObserver(syncTopbarOffset).observe(topbar);
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('App root not found');
@@ -541,7 +550,7 @@ function render(scrollTab = true): void {
       <article class="card">
         <h2>Learning With Errors (LWE) from first principles <span class="badge badge-real">Real math</span></h2>
         <p>LWE was introduced by Regev (2005)<sup class="cite"><a href="#ref-1">[1]</a></sup>. Given noisy linear equations over Z<sub>q</sub>, recover secret vector s.</p>
-        <p>Formal sample: pick random a ∈ Z<sub>q</sub><sup>n</sup>, compute b = &lt;a, s&gt; + e mod q with small error e. Given many (a,b), recover s.</p>
+        <p>Formal sample: pick random a ∈ Z<sub>q</sub><sup>n</sup>, compute b = ⟨a, s⟩ + e mod q with small error e. Given many (a,b), recover s.</p>
         <p>Without noise this is linear algebra; with noise, equations become inconsistent and decoding is hard.</p>
         <blockquote>Educational LWE — toy parameters, not production. The interactive demo uses n=3 and q=97. Its default error is e ∈ {-1, 0, 1}; the learner-controlled slider can widen that range through ±48 to explore when solving collapses.</blockquote>
         <details class="reality-panel">
@@ -664,6 +673,7 @@ function render(scrollTab = true): void {
               </tbody>
             </table>
           </div>
+          <p class="bench-method">These are the sizes of eFrodoKEM-*-AES, the variant this lab runs. Reusable, salted FrodoKEM has the same public- and private-key sizes; only its ciphertext is larger, by a 32/48/64-byte salt<sup class="cite"><a href="#ref-4">[4]</a></sup> (see the ciphertext table in <a href="#kem">Exhibit 3</a>).</p>
           <p class="bench-method">&Dagger; Two columns, two conventions, kept apart on purpose. The NIST target is the category the parameter set <em>aims at</em>; the core-SVP figure is the FrodoKEM team's own estimate of the cost of the best known lattice attack (specification Table 2<sup class="cite"><a href="#ref-4">[4]</a></sup>, column Q). That table also reports a deliberately pessimistic <em>plausible-attack</em> column — 104, 150 and 197 bits — which prices in speedups nobody has demonstrated. Those are not this column, and because other submissions publish no equivalent they must not be compared across schemes.</p>
           <p class="bench-method">Which sets are standardized: ISO/IEC 18033-2:2006/Amd 2:2026 specifies eight FrodoKEM parameter sets, all at the 976 and 1344 levels (salted and ephemeral, AES and SHAKE)<sup class="cite"><a href="#ref-10">[10]</a></sup><sup class="cite"><a href="#ref-14">[14]</a></sup>. BSI's TR-02102-1 recommends the same two sizes<sup class="cite"><a href="#ref-11">[11]</a></sup>, and so does the EU's Agreed Cryptographic Mechanisms<sup class="cite"><a href="#ref-12">[12]</a></sup>. FrodoKEM-640 (Category 1) comes from the FrodoKEM specification and is not part of the ISO standard; it is shown here for comparison.</p>
           <p>Generated public key preview: <code>${state.keygenPreview || '--'}</code></p>
@@ -711,7 +721,7 @@ function render(scrollTab = true): void {
       ${renderObjective('kem')}
       <article class="card">
         <h2>Encapsulation and decapsulation <span class="badge badge-real">Real · liboqs WASM</span></h2>
-        <p><strong>eFrodoKEM-*-AES, few-ciphertext variant.</strong> This action permits at most 255 ciphertexts per public key, then requires a new keypair. Used: ${state.kemAlicePk ? ciphertextCount(state.kemAlicePk) : 0}/255. Re-rendering does not reset usage. The benchmark uses 14 ciphertexts per fresh key. Reusable salted FrodoKEM adds ${Object.values(REUSABLE_PARAMETERS).map(p => p.saltBytes).join('/')}-byte salts for 640/976/1344 and doubles seedSE from ${Object.values(REUSABLE_PARAMETERS).map(p => p.ephemeralSeedSEBytes).join('/')} to ${Object.values(REUSABLE_PARAMETERS).map(p => p.seedSEBytes).join('/')} bytes. See the <a href="https://frodokem.org/files/FrodoKEM-annex-20230418.pdf">April 18, 2023 rationale</a> and <a href="https://datatracker.ietf.org/doc/draft-longa-cfrg-frodokem/03/">June 22, 2026 draft -03</a> (individual Informational Internet-Draft, not a final standard).</p><p>Encapsulation (run for real): sample S′, E′, E″, compute B′ = S′A + E′ and V = S′B + E″, encode a random message, output ciphertext (B′, C), derive the shared secret via KDF<sup class="cite"><a href="#ref-4">[4]</a></sup>.</p>
+        <p><strong>eFrodoKEM-*-AES, few-ciphertext variant.</strong> This action permits at most 255 ciphertexts per public key, then requires a new keypair. Used: ${state.kemAlicePk ? ciphertextCount(state.kemAlicePk) : 0}/255. Re-rendering does not reset usage. The benchmark uses 14 ciphertexts per fresh key. Reusable salted FrodoKEM adds ${Object.values(REUSABLE_PARAMETERS).map(p => p.saltBytes).join('/')}-byte salts for 640/976/1344 and doubles seedSE from ${Object.values(REUSABLE_PARAMETERS).map(p => p.ephemeralSeedSEBytes).join('/')} to ${Object.values(REUSABLE_PARAMETERS).map(p => p.seedSEBytes).join('/')} bytes. See the <a href="https://frodokem.org/files/FrodoKEM-annex-20230418.pdf">April 18, 2023 rationale</a> and <a href="https://datatracker.ietf.org/doc/draft-longa-cfrg-frodokem/03/">June 22, 2026 draft -03</a> (individual Informational Internet-Draft, not a final standard).</p><p>Encapsulation (run for real): sample S′, E′, E″, compute B′ = S′·A + E′ and V = S′·B + E″, encode a random message, output ciphertext (B′, C), derive the shared secret via KDF<sup class="cite"><a href="#ref-4">[4]</a></sup>.</p>
         <p>Decapsulation (run for real): compute W = B′·S, recover the message, re-encapsulate to validate, and derive the same shared secret.</p>
         <div class="controls">
           <button id="kem-gen" ${state.kemBusy ? 'disabled' : ''}>1 · Generate Alice keypair</button>
@@ -771,7 +781,7 @@ function render(scrollTab = true): void {
         <h2>FrodoKEM vs ML-KEM: conservative choice <span class="badge badge-real">Real · measured here</span></h2>
         <p>Size and security data below are from published specifications<sup class="cite"><a href="#ref-3">[3]</a></sup><sup class="cite"><a href="#ref-4">[4]</a></sup>. The timing rows are <strong>measured on your device</strong> — warm-up runs first, then the median (and min–max range) of real liboqs WASM keygen/encaps/decaps runs.</p>
         ${renderCheckpoint('compare')}
-        <button id="run-compare" ${state.compareBusy ? 'disabled' : ''}>${state.compareBusy ? 'Benchmarking…' : 'Run real benchmark (FrodoKEM-976 vs ML-KEM-768)'}</button>
+        <button id="run-compare" ${state.compareBusy ? 'disabled' : ''}>${state.compareBusy ? 'Benchmarking…' : 'Run real benchmark (eFrodoKEM-976-AES vs ML-KEM-768)'}</button>
         <p role="status" aria-live="polite">${state.compareBench}</p>
         ${state.compareStats ? `<p class="bench-method">Method: ${state.compareStats.warmup} warm-up run(s) discarded, then ${state.compareStats.samples} measured samples per operation. One-time WASM load (excluded from op timings): FrodoKEM-976 ${state.compareStats.frodo.loadMs.toFixed(0)} ms, ML-KEM-768 ${state.compareStats.mlkem.loadMs.toFixed(0)} ms.</p>` : ''}
         <details class="reality-panel">
@@ -1071,6 +1081,7 @@ function render(scrollTab = true): void {
           <div class="timeline-item"><span class="timeline-year">2025</span><span class="timeline-text">China's commercial-cryptography standards institute issues its global call for next-generation algorithms (February)</span></div>
           <div class="timeline-item"><span class="timeline-year">2026</span><span class="timeline-text">Wang Xiaoyun announces S-Cloud+ direction at NPC (March)</span></div>
           <div class="timeline-item"><span class="timeline-year">2026</span><span class="timeline-text">FrodoKEM published as an ISO/IEC standard (ISO/IEC 18033-2:2006/Amd 2:2026, June)<sup class="cite"><a href="#ref-10">[10]</a></sup></span></div>
+          <div class="timeline-item"><span class="timeline-year">2026</span><span class="timeline-text">The call's first-round KEM candidates go out for public evaluation. They include MAMBA-Frost (kem-20), another plain-LWE design, which takes its noise from public quantization instead of sampling it (<a href="#frost">Exhibit 6</a>)</span></div>
           <div class="timeline-item"><span class="timeline-year">~2028</span><span class="timeline-text">China domestic PQC standards expected</span></div>
         </div>
       </article>
@@ -1123,7 +1134,7 @@ function render(scrollTab = true): void {
     <section class="references-section shell" id="references">
       <h2>Sources & References</h2>
       <div class="impl-note">
-        <strong>Implementation note:</strong> Exhibits 2–4 run real FrodoKEM and ML-KEM-768 from <a href="https://github.com/open-quantum-safe/liboqs" target="_blank" rel="noopener">liboqs</a> compiled to WebAssembly (via the <code>@oqs/liboqs-js</code> package), using the eFrodoKEM-*-AES variants whose sizes match the tables above. Keygen, encapsulation, decapsulation, the tamper test, the timing benchmark, and the hybrid derivation are genuine cryptographic operations. The first-principles LWE solver (Exhibit 1) and error sampling (Exhibit 5) are deliberately toy-scale teaching models. To secure real data, integrate liboqs or PQClean directly rather than copying this UI.
+        <strong>Implementation note:</strong> Exhibits 2–4 run real FrodoKEM and ML-KEM-768 from <a href="https://github.com/open-quantum-safe/liboqs" target="_blank" rel="noopener">liboqs</a> compiled to WebAssembly (via the <code>@oqs/liboqs-js</code> package), using the eFrodoKEM-*-AES variants whose sizes match the tables above. Keygen, encapsulation, decapsulation, the tamper test, the timing benchmark, and the hybrid derivation are genuine cryptographic operations. The first-principles LWE solver (Exhibit 1) and the q=17 decryption-failure experiment (Exhibit 5) are deliberately toy-scale teaching models. Exhibit 5's error sampling uses FrodoKEM's published table, and its MAMBA-Frost panel uses each source document's real quantization steps (Δ = 64 and 256 in the ePrint paper, 32 and 1024 in the NGCC submission), enumerating every dither residue exactly at one illustrative input. Exhibit 6's round trip and E8 panels are toy models; its conformance panel checks a port of the NGCC submission's code against the official known-answer records. To secure real data, integrate liboqs or PQClean directly rather than copying this UI.
       </div>
       <ol class="reference-list">
         <li id="ref-1">Regev, O. (2005). "On Lattices, Learning with Errors, Random Linear Codes, and Cryptography." <em>Proceedings of the 37th ACM Symposium on Theory of Computing (STOC)</em>, pp. 84–93. <a href="https://doi.org/10.1145/1060590.1060603" target="_blank" rel="noopener">doi:10.1145/1060590.1060603</a></li>
@@ -1574,12 +1585,15 @@ function render(scrollTab = true): void {
 }
 
 window.addEventListener('popstate', () => {
-  const t = tabFromHash();
+  // The first history entry has no hash: going Back to it returns to Exhibit 1.
+  const t = location.hash ? tabFromHash() : 'lwe';
   if (t && t !== state.activeTab) {
     state.activeTab = t;
     render(false);
-    const target = document.getElementById(location.hash.slice(1));
-    target?.scrollIntoView({ block: 'start' });
+    // The browser restores the entry's saved scroll position AFTER popstate
+    // (HTML "update document for history step application"), which would undo
+    // a jump made here. Jump on the next frame instead, still before paint.
+    requestAnimationFrame(scrollToHashTarget);
   }
 });
 
@@ -1590,3 +1604,6 @@ window.addEventListener('popstate', () => {
 state.lweSamples = buildToyLweSamples(state.lweSecret, true, state.lweNoiseMag);
 state.lweCleanSamples = buildToyLweSamples(state.lweSecret, false);
 render();
+// The panels did not exist when the browser looked for the fragment, and a tab
+// name (#frost) names no element at all, so do the jump ourselves.
+if (location.hash) scrollToHashTarget();

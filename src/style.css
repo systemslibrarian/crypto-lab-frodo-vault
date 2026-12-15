@@ -123,6 +123,9 @@ html {
   /* WebKit reports body->canvas background propagation as transparent;
      paint the root explicitly so contrast tooling sees the real page color. */
   background-color: var(--bg0);
+  /* Deep links (#frost, #frost-conformance, jump links) land below the sticky
+     Crypto Lab bar instead of under it. main.ts keeps --cl-topbar-h current. */
+  scroll-padding-top: calc(var(--cl-topbar-h, 0px) + 0.75rem);
 }
 
 body {

@@ -815,7 +815,7 @@ test('the structureless-bet exhibit credits the published Scloud+ specification'
 
   // FrodoKEM specification, Algorithms 10 and 13: S′ multiplies on the left.
   await openTab(page, 'kem');
-  await expect(page.locator('#panel-kem')).toContainText('B′ = S′A + E′ and V = S′B + E″');
+  await expect(page.locator('#panel-kem')).toContainText('B′ = S′·A + E′ and V = S′·B + E″');
 });
 
 test('the two ciphertext columns reproduce the ephemeral and salted sizes', async ({ page }) => {

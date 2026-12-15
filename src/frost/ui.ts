@@ -103,7 +103,7 @@ export function renderFrostNoisePanel(): string {
     <details><summary>Variance is not the second moment</summary><p>With independent uniform dither, the support is {−Δ/2+1,…,Δ/2} and the mean is ½, not zero. ${view.removeDither ? `Dither is removed here, so the repeated error has mean ${fmt(law.mean)} and variance 0 instead.` : 'Variance subtracts the nonzero mean before squaring.'} E[e²] = ${fmt(law.secondMoment)} for this computation. <a href="#frost-reading-eprint">ePrint Proposition 1</a>; <a href="#frost-reading-ngcc">NGCC §6.2</a>.</p></details>
     ${inputErrorPlot(delta, parameters.q)}
     <p class="frost-caption">${view.removeDither ? 'Every plotted input has exactly one error: without dither the error is a deterministic function of A·s.' : 'Selected computed input/dither pairs. At any fixed input, uniform public dither covers the same error interval.'}</p>
-    <p class="frost-source-note">Active source: <strong>${docLabel}</strong>. ${view.document === NGCC ? 'Its Δ=32 and variance 85.25 apply only to pk/U; V uses Δ=1024 and variance 87,381.25.' : 'Its pk/U use Δ=64 and variance 341.25; V uses Δ=256 and variance 5,461.25.'} <a href="#frost">Continue to the Frost round trip →</a></p>
+    <p class="frost-source-note">Active source: <strong>${docLabel}</strong>. ${view.document === NGCC ? 'Its Δ=32 and variance 85.25 apply only to pk/U; V uses Δ=1024 and variance 87,381.25.' : 'Its pk/U use Δ=64 and variance 341.25; V uses Δ=256 and variance 5,461.25.'} <a href="#frost-pke">Continue to the Frost round trip →</a></p>
   </div>`;
 }
 
