@@ -452,3 +452,49 @@ constant-time page SHA-256
 `b8b864dfddead3aa806191a29b58893a74dca1a3ec2d0e2a7e607adc3967fd8b`. Findings
 kem-20-1 to -7 are unchanged in severity, status and date, with no new findings.
 
+
+## 10. Accuracy fixes to the MAMBA-Frost tab (2026-12-15)
+
+Checked against the pinned ePrint 2026/2136 PDF (catalog copy CL4671, 18 pages,
+609,953 bytes, SHA-256 a68820ff…5892, recomputed and matching the pin) and the
+NGCC kem-20 specification (SHA-256 2dec9ef6…a020, verified).
+
+1. **E8 decoder citation.** ePrint Appendix A (p. 16, Eqs. 45–51, Lemma 5) is
+   the rectangular-form label map, not the decoder. The two-coset D8 / D8+½
+   nearest-point decoder is §4.2 (p. 9, Eq. 20; the quotient code is Eqs. 18–19),
+   and its integer constant-time form is Appendix B.5 (p. 17). Corrected in the
+   E8 panel source note and in the ePrint `frost-e8` reading entry.
+2. **MATZOV row.** NGCC Table 3 (PDF p. 10) and §3.1 give MATZOV as the main
+   concrete estimate (131.85 for Frost-128) and Core-SVP as classical/quantum
+   baselines (107.75 / 98.58). Showing only Core-SVP made the NGCC column read
+   as far below 128 bits. The version table now has a “MATZOV estimate (NGCC
+   headline)” row (ePrint: not reported) and a sentence telling readers to
+   compare each column with its own target, because the estimator setups differ.
+3. **Unpublished ePrint code.** ePrint Table 3 footnote 1 (p. 14) and Table 5
+   (p. 18) show the authors ran a paper-parameter implementation. It has not
+   been published. The requester reports that pqc-mamba.github.io/implementations.html
+   lists every repository as TBD; this session could not reach github.io to
+   check that page. Wording changed from “No ePrint-parameter code or vectors
+   exist” to “No code or vectors for the ePrint parameters have been published”.
+4. **Toy expansion note.** ePrint Appendix B.2 (pp. 16–17): matrix A is expanded
+   with AES-128 by default (SHAKE128 backend available), and the other XOF calls
+   use SHAKE128 at Frost-128. The toy note now says “not the paper’s AES-128
+   matrix expansion or SHAKE128”; the same wording was corrected in the README
+   and in a `types.ts` comment.
+5. **Sibling-candidate context.** MAMBA-NIKE is kex-06 (ngcc.dev) and is built
+   from Ring Learning with Quantization (its specification's title and abstract).
+   Xiong and Wang, ePrint 2026/2232 (catalog CL6033, §6), recover 30/30
+   MAMBA-NIKE-128 and 5/5 MAMBA-NIKE-384 static keys in about 71 non-adaptive
+   queries, using the reference code's −DSTATISTICAL_TEST build that exposes the
+   raw reconciliation string. They estimate about 2^15 queries through the
+   deployed hashed-key API, and ngcc.dev finding kex-06-2 (Critical, Confirmed,
+   2026-09-27) reports full recovery through that API from 213–666 session-key
+   reveals. The paper states that the passive theorem stands and that the remedy
+   is a chosen-ciphertext transform. Frost's KEM applies a Fujisaki–Okamoto
+   transform with implicit rejection (ePrint §5; NGCC Algorithm 8). The page
+   says this is a key-reuse reaction attack, not a break of LWQ, and keeps the
+   test-build qualifier. Added to FROST_SOURCES: ePrint 2026/2232 (CL6033) and
+   the NGCC Round 1 independent report, ePrint 2026/3132 (Saarinen and Ding,
+   received 2026-11-30, revised 2026-12-04; no catalog ID). 2026/3132 is cited
+   as the round-wide report only: its text read here mentions MAMBA-Frost for
+   kem-20-2 and does not discuss MAMBA-NIKE.

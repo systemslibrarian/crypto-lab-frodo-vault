@@ -14,7 +14,7 @@ export interface ToyParams {
   bMsg: 2;
 }
 
-/** The expansion deliberately uses SHA-256 counter hashing, not the paper's SHAKE. */
+/** The expansion deliberately uses SHA-256 counter hashing, not the paper's AES-128 matrix expansion or SHAKE128. */
 export interface ToyDependencies {
   randomBytes: (length: number) => Uint8Array;
   expand: (label: string, seed: Uint8Array, length: number) => Promise<Uint8Array>;
