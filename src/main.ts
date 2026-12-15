@@ -877,9 +877,12 @@ function render(scrollTab = true): void {
       </article>
 
       <article class="card grid-two">
-        <div>
+        <div class="hist-column">
           <h3>Histogram (selected: ${params.label})</h3>
-          <div class="histogram" role="img" aria-label="Error distribution histogram for ${params.label}, showing sampled counts per error value">
+          ${state.errorHistogram.length === 0 ? `<div class="hist-empty">
+            <p>No errors sampled yet. Sample 1000 errors from the ${params.label} table to compare its sampled error with Frost's quantization error on the right.</p>
+            <button id="sample-errors-inline" type="button">Sample 1000 errors</button>
+          </div>` : `<div class="histogram" tabindex="-1" role="img" aria-label="Error distribution histogram for ${params.label}, showing sampled counts per error value">
             ${state.errorHistogram
               .map(
                 (bin) => `<div class="hist-row"><span>${bin.value}</span><div class="hist-track"><div class="hist-fill" style="--w:${
@@ -887,7 +890,7 @@ function render(scrollTab = true): void {
                 }%;"></div></div><span>${bin.count}</span></div>`,
               )
               .join('')}
-          </div>
+          </div>`}
         </div>
         ${renderFrostNoisePanel()}
       </article>
@@ -1535,12 +1538,16 @@ function render(scrollTab = true): void {
     }
   });
 
-  const sampleErrors = appRoot.querySelector<HTMLButtonElement>('#sample-errors');
-  sampleErrors?.addEventListener('click', () => {
+  const sampleErrorsNow = (): void => {
     const p = FRODO[state.selectedParam];
     state.errorHistogram = generateHistogram(p);
     state.errorSummary = `Sampled 1000 errors for ${p.label} using its published distribution table.`;
     render();
+  };
+  appRoot.querySelector<HTMLButtonElement>('#sample-errors')?.addEventListener('click', sampleErrorsNow);
+  appRoot.querySelector<HTMLButtonElement>('#sample-errors-inline')?.addEventListener('click', () => {
+    sampleErrorsNow();
+    appRoot.querySelector<HTMLElement>('.hist-column .histogram')?.focus();
   });
 
   const runFailure = appRoot.querySelector<HTMLButtonElement>('#run-failure');
