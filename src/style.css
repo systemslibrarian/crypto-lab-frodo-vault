@@ -1592,3 +1592,6 @@ html[data-theme='light'] .ev-statement { background-color: rgba(5, 80, 174, 0.12
 
 /* Grid tracks must shrink so wide tables scroll within their own regions. */
 .shell > *, .panel, .card { min-width: 0; max-width: 100%; }
+.frost-hash { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.frost-conformance-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; align-items: start; justify-items: start; }
+.frost-conformance-controls select { width: 100%; min-width: 0; max-width: 100%; border-radius: 8px; }

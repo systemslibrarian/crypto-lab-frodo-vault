@@ -67,6 +67,27 @@ const patches = [
     mechanism: 'Make the known-message mismatch check unreachable for valid decoded labels.',
   },
   {
+    id: 'kem20_aes_key_length', file: 'src/frost/conformance/kem20.ts',
+    anchor: 'const schedule = aesKeySchedule(seedA.subarray(0, 16)); // MUTATION_AES_KEY_LENGTH: AES-128 keyed with seed_A[0..16]',
+    replacement: 'const schedule = aesKeySchedule(seedA); // MUTATION_AES_KEY_LENGTH: AES-128 keyed with seed_A[0..16]',
+    kind: 'unit', testFile: 'tests/frost-conformance.test.ts', tests: ['test_kem20_official_kat_frost128'],
+    mechanism: 'Key matrix A with all 32 seed bytes (AES-256) instead of AES-128 on the first 16; every official record must stop matching.',
+  },
+  {
+    id: 'kem20_seed_se_length', file: 'src/frost/conformance/kem20.ts',
+    anchor: 'const seedSeLength = (P: Kem20Params): number => 2 * P.CB; // MUTATION_SEED_SE_LENGTH: BYTES_SEED_SE = 2 * CRYPTO_BYTES',
+    replacement: 'const seedSeLength = (P: Kem20Params): number => 32 + 0 * P.CB; // MUTATION_SEED_SE_LENGTH: BYTES_SEED_SE = 2 * CRYPTO_BYTES',
+    kind: 'unit', testFile: 'tests/frost-conformance.test.ts', tests: ['test_kem20_official_kat_frost192'],
+    mechanism: 'Hardcode a 32-byte seed_SE. It coincides with 2·CRYPTO_BYTES only at Frost-128, so the Frost-192 records own it.',
+  },
+  {
+    id: 'kem20_shake_domain', file: 'src/frost/conformance/kem20.ts',
+    anchor: 'block[message.length - p] ^= 0x1f; // MUTATION_SHAKE_DOMAIN: FIPS 202 SHAKE padding byte',
+    replacement: 'block[message.length - p] ^= 0x06; // MUTATION_SHAKE_DOMAIN: FIPS 202 SHAKE padding byte',
+    kind: 'unit', testFile: 'tests/frost-conformance.test.ts', tests: ['test_kem20_shake_fips202_vectors', 'test_kem20_deployment_kat_frost128'],
+    mechanism: 'Use the SHA-3 padding byte instead of the SHAKE one; standard vectors and deployment records must both fail.',
+  },
+  {
     id: 'broken_success_fixture', file: 'src/frost/model.ts',
     anchor: 'const W = reduce(subtract(Vhat, cancellation), q); // MUTATION_WRONG_SIGN_W',
     replacement: 'const W = reduce(add(Vhat, cancellation), q); // MUTATION_WRONG_SIGN_W',
@@ -133,7 +154,7 @@ function executeTests(patch, phase) {
   let result;
   let assertions;
   if (patch.kind === 'unit') {
-    result = run('npx', ['vitest', 'run', 'tests/frost-math.test.ts', '-t', pattern, '--reporter=json', '--outputFile=' + jsonPath], label);
+    result = run('npx', ['vitest', 'run', patch.testFile ?? 'tests/frost-math.test.ts', '-t', pattern, '--reporter=json', '--outputFile=' + jsonPath], label);
     const parsed = JSON.parse(readFileSync(jsonPath, 'utf8'));
     assertions = parsed.testResults.flatMap(file => file.assertionResults.map(test => ({ name: test.fullName ?? test.title, status: test.status })));
   } else {

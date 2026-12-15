@@ -20,6 +20,7 @@ import { limitedEncapsulation, ciphertextCount, MAX_CIPHERTEXTS, REUSABLE_PARAME
 
 import './style.css';
 import { renderFrostNoisePanel, renderFrostStaticPanels, renderFrostReading, attachFrostNoiseControls, renderFrostInteractivePanels, attachFrostInteractiveControls } from './frost/ui';
+import { renderFrostConformancePanel, attachFrostConformanceControls } from './frost/conformance/ui';
 import {
   type LweSample,
   type FrodoId,
@@ -184,7 +185,7 @@ const MISCONCEPTIONS: Array<{ wrong: string; right: string }> = [
 function tabFromHash(): TabId | null {
   const h = location.hash.replace('#', '');
   if (h === 'frost-error-panel') return 'errors';
-  if (['frost-pke', 'frost-e8', 'frost-sizes', 'frost-honesty'].includes(h)) return 'frost';
+  if (['frost-pke', 'frost-e8', 'frost-conformance', 'frost-sizes', 'frost-honesty'].includes(h)) return 'frost';
   if (h.startsWith('panel-') && TABS.includes(h.slice(6) as TabId)) return h.slice(6) as TabId;
   return TABS.includes(h as TabId) ? (h as TabId) : null;
 }
@@ -931,10 +932,11 @@ function render(scrollTab = true): void {
       <article class="card frost-intro">
         <h2>MAMBA-Frost: Learning With Quantization</h2>
         <p>A small rounding error can hide a secret equation while still leaving enough room to recover a message. Explore how public shifts produce that error, then follow the arithmetic through a complete toy encryption and decoding experiment.</p>
-        <p class="frost-model-label"><strong>faithful toy model of a 2026 preprint — not conformance-tested</strong></p>
-        <nav class="frost-jump-links" aria-label="MAMBA-Frost panels"><a href="#frost-error-panel">Error source beside Frodo</a><a href="#frost-pke">Toy round trip</a><a href="#frost-e8">E8 decoding</a><a href="#frost-sizes">Sizes and versions</a><a href="#frost-honesty">Honesty and findings</a></nav>
+        <p class="frost-model-label"><strong>Toy panels: faithful toy model of a 2026 preprint — not conformance-tested.</strong> The separate <a href="#frost-conformance">conformance panel</a> runs the NGCC submission’s own code against reference answers.</p>
+        <nav class="frost-jump-links" aria-label="MAMBA-Frost panels"><a href="#frost-error-panel">Error source beside Frodo</a><a href="#frost-pke">Toy round trip</a><a href="#frost-e8">E8 decoding</a><a href="#frost-conformance">Conformance check</a><a href="#frost-sizes">Sizes and versions</a><a href="#frost-honesty">Honesty and findings</a></nav>
       </article>
       ${renderFrostInteractivePanels()}
+      ${renderFrostConformancePanel()}
       ${renderFrostStaticPanels()}
       ${renderTakeaway('frost')}
     </section>
@@ -1141,6 +1143,7 @@ function render(scrollTab = true): void {
 
   attachFrostNoiseControls(appRoot, () => render(false));
   attachFrostInteractiveControls(appRoot, () => render(false));
+  attachFrostConformanceControls(appRoot, () => render(false));
   appRoot.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       state.activeTab = button.dataset.tab as TabId;

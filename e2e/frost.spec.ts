@@ -157,7 +157,7 @@ test('test_e8_result_lifetime [local teaching contract, ePrint E8 model]', async
   await expect(result).toContainText('amplitude ±10000');
 });
 
-test('test_live_ngcc_finding_metadata [ngcc.dev kem-20 report, retrieved 2026-12-12]', async ({ page }) => {
+test('test_live_ngcc_finding_metadata [ngcc.dev kem-20 report, retrieved 2026-12-14]', async ({ page }) => {
   await boot(page);
   await openTab(page, 'frost');
   const report = page.locator('#frost-findings');
@@ -203,5 +203,24 @@ for (const fixture of [
     await boot(page);
     await openTab(page, 'frost');
     await expect(page.locator(`#frost-version-table td[data-source="${fixture.document}"]`)).toHaveText(fixture.cells);
+  });
+}
+
+// Document B only. Expected answers are the official NGCC Frost-128 vectors and records produced by
+// the authors' Native code (src/frost/conformance/kem20-reference.json), not values from the toy model.
+for (const fixture of [
+  { build: 'official-sm3', name: 'test_kem20_conformance_official_frost128 [NGCC kem-20 submitted code, official API_PKC vectors]' },
+  { build: 'deploy-shake', name: 'test_kem20_conformance_deployment_frost128 [NGCC kem-20 Native code, real SHAKE, matrix A from SHAKE128]' },
+]) {
+  test(fixture.name, async ({ page }) => {
+    await boot(page);
+    await openTab(page, 'frost');
+    await page.locator('#frost-conformance-build').selectOption(fixture.build);
+    await page.locator('#frost-run-conformance').click();
+    await expect(page.locator('#frost-run-conformance')).toBeEnabled({ timeout: 60_000 });
+    const row = page.locator('#frost-conformance-table tbody tr').first();
+    await expect(row).toHaveAttribute('data-state', 'done');
+    await expect(row).toHaveAttribute('data-matched', '10');
+    await expect(page.locator('#frost-conformance-status')).toContainText('all 10 records byte-identical');
   });
 }

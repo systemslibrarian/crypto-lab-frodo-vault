@@ -82,6 +82,10 @@ for (const viewport of [{ width: 1280, height: 900 }, NARROW]) {
         await page.locator('#frost-run-e8').click();
         await expect(page.locator('#frost-run-e8')).toBeEnabled();
         await scan(page, 'Frost E8 comparison');
+        await page.locator('#frost-run-conformance').click();
+        await expect(page.locator('#frost-run-conformance')).toBeEnabled({ timeout: 60_000 });
+        await expect(page.locator('#frost-conformance-table tbody tr').first()).toHaveAttribute('data-state', 'done');
+        await scan(page, 'Frost kem-20 conformance check');
       }
       expect(errors, errors.join('\n')).toEqual([]);
     });

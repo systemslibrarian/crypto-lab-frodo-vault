@@ -62,8 +62,9 @@ assert that no KATs exist or that the original archive has no license. It found
 no usable Frost reuse license and verified no ePrint-compatible expected-answer
 fixture. An NGCC fixture would in any case use the different NGCC parameters.
 
-**Disposition:** original TypeScript teaching mathematics, no ported reference
-implementation and no conformance/KAT claim. The visible scope is:
+**Disposition (2026-12-12, superseded for document B on 2026-12-14; see §9):**
+original TypeScript teaching mathematics, no ported reference implementation and
+no conformance/KAT claim. The toy panels keep this scope:
 
 > faithful toy model of a 2026 preprint — not conformance-tested
 
@@ -307,7 +308,7 @@ is a claimed reduction/correspondence, not a measured guarantee for a product.
 | kem-20-3 severity in prompt | Live report | Use **Medium**, reclassified from High on 2026-11-23; original finding date remains 2026-11-16. |
 | Findings newer than -5 | Live report | Include -6 (2026-12-06) and -7 (2026-12-07). Also include the previously omitted -4. |
 | “No independent cryptanalysis yet” | Live report, PQC-X and ePrint 2026/2613 | Qualify to absence of an identified independent LWQ break; acknowledge independent work. |
-| “No reference code/KATs” fallback | Mirror and NGCC §4 | Code and generators exist; spec describes KATs. Reuse license/ePrint-compatible fixture unverified, so toy label and no KAT claims. |
+| “No reference code/KATs” fallback | Mirror and NGCC §4 | Code and generators exist; spec describes KATs. Toy panels keep the toy label. Superseded for document B on 2026-12-14: the official archive was obtained, its KATs reproduced, and the authors' evaluation-use grant found (§9). No ePrint-parameter fixture exists. |
 | Scloud+ SSR 2024 citation year | Crossref and publisher | Event is 2024; published proceedings chapter is 2025 with its published title. |
 | Frodo ciphertext in old panel vs new comparison | Existing eFrodo implementation; ePrint tables; Frodo proposal | Preserve 9,720-byte ephemeral implementation and label authors' 9,752-byte standard comparison. |
 
@@ -392,3 +393,62 @@ Desktop and narrow computed-state screenshots were inspected.
 Grouped dependency updates, gated Dependabot auto-merge, the pull-request gate
 and workflow dispatch are all retained. The implementation and this audit
 record are committed directly to `main`; no branch or pull request is used.
+
+## 9. kem-20 conformance check (2026-12-14)
+
+**Archive.** `MAMBA-Frost.zip` was downloaded from the
+[NICCS Round 1 candidate list](https://www.niccs.org.cn/niccs/Proposal/Public-Key%20Cryptographic%20Algorithms/Round%201%20candidates/MAMBA-Frost.zip)
+on 2026-12-14. SHA-256
+`ae363dbefd69d64e99987b64105d60bfa376d97c8b58b055665761559c44c78b` matches
+ngcc.dev and the Tongsuo mirror's stated original. `Algorithm specifications/MAMBA_Frost_Doc.pdf`
+is byte-identical to the pinned NGCC specification
+(`2dec9ef65180e7fbbaa90315124fe8dc055dffa34b86e45c33c2782bbd7ca020`). The archive
+contains `API_PKC/Test_Vectors` with ten official KAT files (ten records each);
+the CC-128, CC-192 and CC-256 files are byte-identical to the default ones.
+
+**Licence.** The archive's `Intellectual property` folder holds B.1 and B.3
+statements signed by each of the five authors. B.3 (implementation owners): “any
+interested party, including the program organizer, public reviewers, etc., can
+freely use such implementations for evaluation purpose”, with “no restriction on
+worldwide disclosure and free adoption” only if the algorithm is selected for
+standardization. B.1 grants the same evaluation use and declares no patents. No
+open-source licence is attached to the Frost code; `aes_c.c` is the public-domain
+tiny-AES, and the harness files carry an ICCS program notice. **Disposition:** the
+conformance panel and its port are published as an evaluation under that grant,
+quoted on the page. The official vector files are not republished; the page
+carries SHA-256 digests of pk, sk and ct, with seed and ss in full.
+
+**Baseline.** The archive's C reference for Frost-128, built with its own
+Makefile, reproduces its official KAT file byte for byte (`make kat-generate`,
+then `cmp`).
+
+**Port.** `src/frost/conformance/kem20.ts` follows the code: SM3 Hash_DRBG and
+KDF-SM3 `pseudoXOF` (ICCS `drng.c`, `auxfunc.c`), AES-128 for matrix A keyed with
+seed_A[0..16], MSB-first packing, column-major S, R and U, the fixed-point E8
+decoder, BYTES_SEED_SE = 2·CRYPTO_BYTES, a random salt fed into G, and
+ss = XOF(ct ‖ k). Results in Node: **100/100** official records across the ten
+instances; seed, pk, sk, ct, ss and the decapsulated ss all byte-identical.
+
+**Deployment build.** The archive's `Native_Implementation` has the same KEM core
+(only static-assert macros differ) with real FIPS 202 SHAKE, plus NIST-style KAT
+generators but no vector files. It was built from the archive with
+`OPT_LEVEL=REFERENCE USE_OPENSSL=FALSE FROST_USE_E8_CODE=1` (its Makefile
+otherwise defaults to the scalar codec) for `MATRIX_A_BACKEND=AES128` and
+`SHAKE128`. A ten-record driver around the authors' library used its
+`tests/rng.c` NIST AES-256 CTR DRBG seeded with bytes 0…47, drawing one 48-byte
+seed per record. The port matched **200/200** of those records (ten instances ×
+two matrix-A backends). These are evaluation fixtures generated here, not
+official vectors.
+
+**What it shows.** The port computes the same bytes as the authors' code. It
+does not show security. The vectors exercise only successful runs; reproducing
+the adapter's fail-open XOF behaviour (kem-20-3) would still match every record.
+
+**Findings re-check.** The [report](https://ngcc.dev/reports/kem-20.html) and
+[constant-time review](https://ngcc.dev/constant-time/kem-20.html) were fetched
+directly on 2026-12-14 (both `Last-Modified: Mon, 14 Dec 2026 03:44:46 GMT`).
+Report SHA-256 `c9e87c6b4a5772f400eb4c7fbcb5564b98411c5e805dc36a59ced8cd2c2ff2df`;
+constant-time page SHA-256
+`b8b864dfddead3aa806191a29b58893a74dca1a3ec2d0e2a7e607adc3967fd8b`. Findings
+kem-20-1 to -7 are unchanged in severity, status and date, with no new findings.
+
