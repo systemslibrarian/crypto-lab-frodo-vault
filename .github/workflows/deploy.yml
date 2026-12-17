@@ -79,7 +79,7 @@ jobs:
 
       - name: Preserve generated mutation evidence
         if: always() && steps.frost-mutations.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: frost-mutation-evidence
           path: docs/frost-mutation-evidence.json
