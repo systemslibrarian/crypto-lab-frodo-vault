@@ -1034,13 +1034,17 @@ function render(scrollTab = true): void {
               <tr><td>Speed</td><td>Fast — NTT-optimized</td><td>Slower — matrix multiply</td></tr>
               <tr><td>Key sizes</td><td>Compact (~800 B – 1.5 KB)</td><td>Large (~10–20 KB)</td></tr>
               <tr><td>Security proof</td><td>Reduction gap exists</td><td>Cleaner worst-case reduction</td></tr>
-              <tr class="divide-highlight"><td>Algebraic attack surface</td><td>Present</td><td>Absent</td></tr>
+              <tr class="divide-highlight"><td>Polynomial ring structure</td><td>Present</td><td>Absent</td></tr>
               <tr><td>Standards status</td><td>NIST FIPS 203/204 (2024)</td><td>China target: ~2028–2029</td></tr>
               <tr><td>Named algorithms</td><td>ML-KEM, ML-DSA, FALCON</td><td>S-Cloud+ (ePrint 2024/1306)</td></tr>
             </tbody>
           </table>
         </div>
-        <p>Algebraic lattice schemes gain their speed from a mathematical shortcut: polynomial ring arithmetic, accelerated by the Number Theoretic Transform (NTT)<sup class="cite"><a href="#ref-6">[6]</a></sup>. That same structure is an extra attack surface — one that the underlying plain-LWE hardness proof does not cover. Whether that gap will ever be exploited is unknown. That uncertainty is exactly what drives the structureless approach.</p>
+        <p>Algebraic lattice schemes gain their speed from a mathematical shortcut: polynomial ring arithmetic, accelerated by the Number Theoretic Transform (NTT)<sup class="cite"><a href="#ref-6">[6]</a></sup>. That same structure is an extra attack surface — one that the underlying plain-LWE hardness proof does not cover.</p>
+        <h3>What does a second design buy us?</h3>
+        <p>Switching from ML-KEM-768 to ML-KEM-1024 changes the parameters but keeps the same polynomial ring. FrodoKEM uses a plain LWE matrix instead. If a new method depends on the ring’s repeated patterns, it may have no direct counterpart in FrodoKEM. A general advance against LWE could still affect both.</p>
+        <p>One example is <a href="https://github.com/anthropics/formal-math/blob/main/lattices/PaperDefs/P01/Cases.lean">Anthropic’s quantum result for large-degree families</a>. Its ML-KEM-like key recovery theorem starts at degree 2<sup>29</sup> under additional modulus conditions. Standard ML-KEM uses degree 256. This result establishes neither a practical break nor a security ranking.</p>
+        <p><a href="https://systemslibrarian.github.io/crypto-lab-structure-lens/#level-2">Try the matrix reconstruction exercise</a>, then compare the public key and ciphertext sizes here. How much extra bandwidth would you budget to avoid relying on that ring?</p>
       </article>
 
       <article class="card">
