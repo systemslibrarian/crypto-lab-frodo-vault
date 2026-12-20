@@ -958,8 +958,8 @@ function render(scrollTab = true): void {
       ${renderObjective('landscape')}
       <article class="card">
         <h2>FrodoKEM in the PQ KEM landscape <span class="badge badge-real">Published data</span></h2>
-        <p>Quantum computers already exist. Q-Day would require a machine powerful and reliable
-          enough to break deployed public-key systems such as RSA. The post-quantum KEMs below
+        <p>Quantum computers already exist. Even a fault-tolerant machine can be too small or slow
+          for Q-Day, when a quantum computer could break a system like RSA at real key sizes. The post-quantum KEMs below
           run on ordinary computers and aim to protect key exchange even then.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Post-quantum family comparison">
           <table>
