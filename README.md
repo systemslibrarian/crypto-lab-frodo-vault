@@ -16,18 +16,18 @@ A separate **conformance panel** evaluates the NGCC submission’s own code (doc
 1. **LWE Problem:** small modular equations, sampled errors and the difference between a clean and inconsistent system.
 2. **Key Generation:** the real eFrodoKEM WASM keypair and published size accounting.
 3. **Encap / Decap:** real shared-secret agreement, modified ciphertexts and implicit rejection.
-4. **Frodo vs ML-KEM:** existing measured browser operations and hybrid derivation.
+4. **Frodo vs ML-KEM:** browser operations timed in batches of at least 50 ms, with the timer's resolution shown, and a hybrid derivation. The key-generation ratio is printed to two significant figures, and only when every batch spans at least 20 timer steps.
 5. **Error Distribution:** retain Frodo’s 1,000-word table sampler, with Frost’s exact public-dither histogram beside it. Remove dither to see the input-dependent error. The separate q=17 failure chart remains a Frodo teaching toy.
 6. **MAMBA-Frost:** small PKE round trip, two-coset integer E8 decoding, a byte-for-byte conformance check of the submitted kem-20 code, author-reported sizes, document differences and all live NGCC findings checked 2026-12-14.
 7. **PQ Landscape:** compare the existing post-quantum families and deployment tradeoffs.
-8. **The Global Divide:** the existing sourced discussion of structured and unstructured lattice choices.
+8. **Research & Standards:** research directions and standards context. It keeps research focus (for example Scloud+, an unstructured-LWE design from researchers in China) apart from what standards bodies have actually selected.
 
 The visible **Further reading** section sits after the exhibits, outside the main landmark and before the footer. Its citations and the generated list below share `src/frost/sources.ts`.
 
 ## When to Use It
 
 - **Long-term archive secrecy with maximum conservatism** — FrodoKEM avoids algebraic structure that could be vulnerable to future attacks, making it suitable when the threat horizon exceeds 20 years.
-- **Hybrid KEM deployments** — Combine FrodoKEM with ML-KEM so that security holds if either assumption survives. The demo includes a hybrid KEM walkthrough.
+- **Hybrid KEM deployments** — Combine FrodoKEM with ML-KEM so that security holds if either assumption survives. That property needs a properly designed combiner bound to the ciphertexts and context; the demo's hybrid walkthrough uses a bare concatenation hash for clarity and does not establish it.
 - **Understanding LWE fundamentals** — The toy LWE exhibit (n=3, q=97) lets you explore modular arithmetic, noise injection, and Gaussian elimination interactively.
 - **Comparing post-quantum KEM trade-offs** — Side-by-side size, speed, and security comparisons between FrodoKEM and ML-KEM with real specification data.
 - **Do not use when bandwidth or key size is constrained** — FrodoKEM-976 public keys are ~15 KB versus ~1.2 KB for ML-KEM-768. For TLS or constrained devices, ML-KEM is the standard choice.
@@ -37,7 +37,7 @@ The visible **Further reading** section sits after the exhibits, outside the mai
 
 **[systemslibrarian.github.io/crypto-lab-frodo-vault](https://systemslibrarian.github.io/crypto-lab-frodo-vault/)**
 
-Eight interactive exhibits, including the new MAMBA-Frost panel set: toy LWE problem with adjustable noise and animated matrix multiplication, real FrodoKEM key generation with a parameter size calculator, real encapsulation/decapsulation with a working tamper-rejection test, FrodoKEM vs ML-KEM comparison with a live in-browser benchmark and a real hybrid KEM derivation, error distribution sampling with failure probability visualization, post-quantum KEM landscape overview, and a sourced analysis of the global structured-vs-structureless lattice standards divide.
+Eight interactive exhibits, including the new MAMBA-Frost panel set: toy LWE problem with adjustable noise and animated matrix multiplication, real FrodoKEM key generation with a parameter size calculator, real encapsulation/decapsulation with a working tamper-rejection test, FrodoKEM vs ML-KEM comparison with a live in-browser benchmark and a real hybrid KEM derivation, error distribution sampling with failure probability visualization, post-quantum KEM landscape overview, and sourced research directions and standards context for structured and unstructured lattices. On a phone the exhibits sit in a numbered grid with Previous / Next buttons and the current exhibit's title.
 
 The live engine uses the few-ciphertext eFrodoKEM-AES variants. At dimensions 640, 976 and 1344 their ciphertexts are 9,720, 15,744 and 21,632 bytes. The reusable salted variants produce 9,752, 15,792 and 21,696 bytes.
 
@@ -45,7 +45,7 @@ The histogram draws one random 16-bit word per error and applies the distributio
 
 The q=17 toy failure chart exhaustively counts both equally likely message bits and every equally likely integer error in the selected range. It shows exact finite probabilities, with nearest-message decoding on the circle and ties resolved to 0. It does not estimate real FrodoKEM failure rates. Unit and browser tests check independently enumerated outcome counts and the displayed percentages.
 
-Each exhibit is built as a lesson, not just a panel: a stated learning goal up top, predict-before-you-run checkpoints with immediate feedback, a "you should now understand" recall summary at the bottom, a toy-LWE→real-FrodoKEM bridge, a stateful KEM data-flow diagram, a glossary, a common-misconceptions section, and evidence-category labels (published spec / standards decision / public statement / interpretation / unknown) on the geopolitics exhibit.
+Each exhibit is built as a lesson, not just a panel: a stated learning goal up top, predict-before-you-run checkpoints with immediate feedback, a "you should now understand" recall summary at the bottom, a toy-LWE→real-FrodoKEM bridge, a stateful KEM data-flow diagram, a glossary, a common-misconceptions section, evidence-category labels (published spec / standards decision / public statement / interpretation / unknown) on the research-and-standards exhibit, and a closing synthesis question (ML-KEM, FrodoKEM or a hybrid, given a bandwidth budget and a long-term secrecy need) with a model answer behind a disclosure.
 
 ## What Can Go Wrong
 
@@ -58,7 +58,7 @@ Each exhibit is built as a lesson, not just a panel: a stated learning goal up t
 ## Real-World Usage
 
 - **Conservative, long-horizon PQC** — FrodoKEM was published as an ISO/IEC standard in June 2026 (ISO/IEC 18033-2:2006/Amd 2:2026) and is chosen for high-assurance and government contexts where structured-lattice risk is unacceptable. NIST did not select it: it was a Round 3 alternate and was not advanced to Round 4.
-- **Hybrid key exchange** — paired with ML-KEM or ECDH so a session stays secure as long as either assumption holds.
+- **Hybrid key exchange** — paired with ML-KEM or ECDH through a properly designed combiner, so a session stays secure as long as either assumption holds.
 - **Open Quantum Safe / liboqs** — FrodoKEM ships in liboqs and the OQS OpenSSL provider — the same library this demo runs as WebAssembly.
 - **Archival confidentiality** — protecting data whose secrecy must outlast any plausible quantum timeline (harvest-now, decrypt-later).
 
@@ -121,9 +121,9 @@ npm run test:a11y
 npm run test:frost-mutations
 ```
 
-The source review and numerical provenance are recorded in [docs/accuracy-findings.md](docs/accuracy-findings.md). The current unit suite has **123 tests**, including **32 Frost source/math tests**, **10 kem-20 conformance tests** and **24 deep-link tests**. The inherited real eFrodoKEM tests remain in place. The Frost source/math tests contain PDF-transcribed constants and hand-derived miniature witnesses, not production KATs. The conformance tests check SM3, SHAKE and AES against their standard vectors, then all ten official Frost-128 and Frost-192 records and the Frost-128 deployment records for both matrix-A backends. In particular, `test_fail_closed_on_excess_noise` owns both omitted-dither compensation and a coarser V quantizer; `wrong_delta` belongs only to the parameter-derivation test.
+The source review and numerical provenance are recorded in [docs/accuracy-findings.md](docs/accuracy-findings.md). The current unit suite has **136 tests**, including **32 Frost source/math tests**, **10 kem-20 conformance tests**, **24 deep-link tests** and **13 batch-timing tests** (a fake coarse clock checks the timer-resolution probe, the batch sizes, the eFrodoKEM per-key cap and the rule that hides the ratio when batches are too short for the timer). The inherited real eFrodoKEM tests remain in place. The Frost source/math tests contain PDF-transcribed constants and hand-derived miniature witnesses, not production KATs. The conformance tests check SM3, SHAKE and AES against their standard vectors, then all ten official Frost-128 and Frost-192 records and the Frost-128 deployment records for both matrix-A backends. In particular, `test_fail_closed_on_excess_noise` owns both omitted-dither compensation and a coarser V quantizer; `wrong_delta` belongs only to the parameter-derivation test.
 
-The browser gate passed **65 tests**, including **16 WCAG scenarios** across all eight tabs at desktop and phone widths; the MAMBA-Frost scenarios include a completed conformance check. Six deep-link tests load `#frost`, `#errors`, `#frost-error-panel` and `#frost-conformance` fresh, step Back/Forward between tabs, and follow Exhibit 5's round-trip link, each checking that the target lands just below the sticky bar. It drives actual controls and disclosures, checks identity before scanning, examines axe incompletes, measures text and control contrast, and rejects any accessibility exception baseline. A local browser can be selected explicitly with `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium`; CI installs its own matching Playwright browser. The build's two publish-request tests also pass.
+The browser gate passed **73 tests**, including **16 WCAG scenarios** across all eight tabs at desktop and phone widths, and phone-navigation tests at 320, 380 and 390 px that walk every exhibit with Next and Previous and check for sideways scrolling with each exhibit's disclosures closed and open; the MAMBA-Frost scenarios include a completed conformance check. Six deep-link tests load `#frost`, `#errors`, `#frost-error-panel` and `#frost-conformance` fresh, step Back/Forward between tabs, and follow Exhibit 5's round-trip link, each checking that the target lands just below the sticky bar. It drives actual controls and disclosures, checks identity before scanning, examines axe incompletes, measures text and control contrast, and rejects any accessibility exception baseline. A local browser can be selected explicitly with `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium`; CI installs its own matching Playwright browser. The build's two publish-request tests also pass.
 
 The source mutation runner caught **14 of 14 concrete source mutations**: the original 11, plus three owned by the kem-20 conformance tests (AES key length for matrix A, BYTES_SEED_SE, and the SHAKE padding byte). The committed evidence file below records the earlier 11-mutation run; CI deletes and regenerates it on every run. It applies one patch at a time, requires its owning tests to pass before mutation, verifies successful compilation and a changed JavaScript/CSS bundle hash, requires each named test to fail, and restores the exact original source and bundle. It generates [docs/frost-mutation-evidence.json](docs/frost-mutation-evidence.json); a compile failure, missing test, stale test report or unreachable browser never counts as a kill. CI runs the unit, build, browser and mutation gates before Pages deployment. Dependabot grouping, gated auto-merge, pull-request checks and workflow dispatch are retained.
 

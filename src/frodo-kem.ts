@@ -16,7 +16,8 @@
 //   1344: pk 21520  sk 43088   ct 21632   ss 32
 // Reusable FrodoKEM adds 32/48/64-byte salts (640/976/1344) and doubles
 // seedSE to 32/48/64 bytes. eFrodoKEM requires fewer than 256 ciphertexts
-// per public key; the interactive action enforces 255. Benchmark: 14 per key.
+// per public key; the interactive action enforces 255. The benchmark uses a
+// fresh key pair per timed batch and caps a batch at 255 encapsulations.
 // Keys live only in memory and are never persisted.
 // ============================================================================
 

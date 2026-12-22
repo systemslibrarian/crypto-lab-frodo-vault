@@ -510,10 +510,10 @@ test('exhibit 4: the benchmark headline is the ratio of the medians in its own t
 
   const headline = await status(page, 'compare').first().innerText();
   expect(headline).toContain('Measured on this device');
-  const ratio = Number(headline.match(/≈([\d.]+)× ML-KEM-768/)?.[1]);
-  expect(Number.isFinite(ratio)).toBe(true);
 
-  const cell = async (op: string, col: 1 | 2): Promise<{ median: number; min: number; max: number }> => {
+  // Half a unit in the last printed decimal place: the most rounding can move a cell.
+  const halfUlp = (printed: string): number => 0.5 * 10 ** -(printed.split('.')[1]?.length ?? 0);
+  const cell = async (op: string, col: 1 | 2): Promise<{ median: number; min: number; max: number; eps: number }> => {
     const raw = await page
       .locator('#panel-compare tbody tr', { hasText: op })
       .locator('td')
@@ -521,7 +521,7 @@ test('exhibit 4: the benchmark headline is the ratio of the medians in its own t
       .innerText();
     const m = raw.match(/([\d.]+) ms \(([\d.]+)–([\d.]+)\)/);
     expect(m, `${op} column ${col}`).not.toBeNull();
-    return { median: Number(m![1]), min: Number(m![2]), max: Number(m![3]) };
+    return { median: Number(m![1]), min: Number(m![2]), max: Number(m![3]), eps: halfUlp(m![1]) };
   };
 
   for (const op of ['Key generation', 'Encapsulation', 'Decapsulation']) {
@@ -537,21 +537,39 @@ test('exhibit 4: the benchmark headline is the ratio of the medians in its own t
     expect(frodo.median, `${op}: FrodoKEM should be slower`).toBeGreaterThan(mlkem.median);
   }
 
+  // The method note prints the timer step it measured and the batch sizes it used.
+  const method = page.locator('#panel-compare .bench-method');
+  await expect(method.first()).toContainText('each operation runs many times in a batch that lasts at least 50 ms');
+  await expect(method.first()).toContainText('Then 7 timed batches per operation give the median time per operation');
+  const step = Number((await method.first().innerText()).match(/timer moves in steps of ([\d.]+) ms/)?.[1]);
+  expect(step, 'the timer resolution is printed').toBeGreaterThan(0);
+  const runs = (await method.nth(1).innerText()).match(/ML-KEM-768 ([\d,]+) \//);
+  expect(runs, 'ML-KEM-768 runs per key-generation batch').not.toBeNull();
+  const mlkemRuns = num(runs![1]);
+
   const frodoKeygen = await cell('Key generation', 1);
   const mlkemKeygen = await cell('Key generation', 2);
-  expect(ratio).toBeGreaterThan(1);
-  if (mlkemKeygen.median >= 0.05) {
-    // Both table cells are rounded to 3 dp and the headline to 1 dp; widen the
-    // recomputed bounds by exactly that much rather than by a fudge factor.
-    const lo = (frodoKeygen.median - 0.0005) / (mlkemKeygen.median + 0.0005) - 0.05;
-    const hi = (frodoKeygen.median + 0.0005) / (mlkemKeygen.median - 0.0005) + 0.05;
+  // The shortest ML-KEM batch, rebuilt from the table: fastest time per run × runs per batch.
+  const shortestBatch = (mlkemKeygen.min - mlkemKeygen.eps) * mlkemRuns;
+  if (shortestBatch >= 20 * step) {
+    // Long enough for the timer, so the page must print the ratio, to two
+    // significant figures. Recompute it from the table's own medians: widen by
+    // the table's rounding, then round both ends the way the page does.
+    expect(headline).not.toContain('too fast to compare reliably');
+    const ratio = num(headline.match(/took about ([\d.,]+)× as long as ML-KEM-768 key generation/)?.[1] ?? 'NaN');
+    expect(Number.isFinite(ratio)).toBe(true);
+    const twoSig = (x: number): number => Number(x.toPrecision(2));
+    const lo = twoSig((frodoKeygen.median - frodoKeygen.eps) / (mlkemKeygen.median + mlkemKeygen.eps));
+    const hi = twoSig((frodoKeygen.median + frodoKeygen.eps) / (mlkemKeygen.median - mlkemKeygen.eps));
+    expect(ratio).toBeGreaterThan(1);
     expect(ratio).toBeGreaterThanOrEqual(lo);
     expect(ratio).toBeLessThanOrEqual(hi);
+    expect(ratio, 'no false precision: at most two significant figures').toBe(twoSig(ratio));
+  } else {
+    // A coarse timer: the page must say so and print no ratio.
+    expect(headline).toContain('too fast to compare reliably with this timer');
+    expect(headline).not.toMatch(/took about/);
   }
-
-  await expect(page.locator('#panel-compare .bench-method').first()).toContainText(
-    'Method: 2 warm-up run(s) discarded, then 11 measured samples per operation.',
-  );
 });
 
 test('exhibit 4: the hybrid secret really is SHA-256(SS_mlkem ∥ SS_frodo)', async ({ page }) => {
@@ -578,6 +596,11 @@ test('exhibit 4: the hybrid secret really is SHA-256(SS_mlkem ∥ SS_frodo)', as
   await expect(status(page, 'compare').last()).toContainText(
     'SHA-256(32-byte ML-KEM secret ∥ 24-byte FrodoKEM secret) → 32 bytes',
   );
+  // The bare concatenation hash must not be sold as a secure combiner.
+  await expect(status(page, 'compare').last()).toContainText(
+    'that holds for a properly designed combiner that also binds the ciphertexts and the context, which this one-line demo does not establish',
+  );
+  await expect(page.locator('#panel-compare')).not.toContainText('Security holds if either KEM survives');
 });
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -801,6 +824,40 @@ test('the comparison and landscape tables print the figures their sources give',
   await expect(
     page.locator('#panel-compare tbody tr', { hasText: 'Standards status' }),
   ).toContainText('ISO/IEC 18033-2:2006/Amd 2:2026');
+});
+
+test('the LWE checkpoints say what noise does and does not buy', async ({ page }) => {
+  await assertThisLab(page, '.');
+  for (const id of ['lwe-clean', 'lwe-noisy']) {
+    await page.click(`[data-checkpoint="${id}"][data-choice="no"]`);
+  }
+  const feedback = page.locator('#panel-lwe .cp-feedback');
+  await expect(feedback.nth(0)).toContainText('noise alone does not make LWE hard');
+  await expect(feedback.nth(1)).toContainText('defeats ordinary exact solving');
+  await expect(page.locator('#panel-lwe')).not.toContainText('Noise is the only thing that makes LWE hard');
+  await expect(page.locator('#panel-lwe')).not.toContainText('exactly what hides s');
+});
+
+test('exhibit 8 separates research focus from national selection and keeps its sources', async ({ page }) => {
+  await assertThisLab(page, '.');
+  await expect(page.locator('#tab-divide')).toHaveText('8. Research & Standards');
+  await openTab(page, 'divide');
+  const panel = page.locator('#panel-divide');
+  await expect(panel.locator('h2').first()).toHaveText('Research directions and standards context');
+  await expect(panel).toContainText('No Chinese national standard selected yet.');
+  await expect(panel).toContainText("so HQC's selection does not validate a particular Chinese candidate");
+  for (const removed of [
+    'Western establishment',
+    'exactly the approach China has chosen',
+    'China path',
+    'promoted as the domestic alternative',
+    'baked in',
+  ]) {
+    await expect(panel).not.toContainText(removed);
+  }
+  for (const ref of [5, 6, 7, 8, 9, 10]) {
+    await expect(panel.locator(`a[href="#ref-${ref}"]`).first(), `citation [${ref}] kept`).toBeAttached();
+  }
 });
 
 test('the structureless-bet exhibit credits the published Scloud+ specification', async ({

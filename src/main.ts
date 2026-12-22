@@ -37,31 +37,55 @@ import {
   concat,
   renderCtDiff,
 } from './math';
-import { getFrodoKem, getMlKem768, bytesEqual, statsMs } from './frodo-kem';
-import { type TabId, tabForHash, hashTarget } from './deep-link';
+import { type KemInstance, getFrodoKem, getMlKem768, bytesEqual } from './frodo-kem';
+import { type TabId, TABS, tabForHash, hashTarget } from './deep-link';
+import {
+  type BatchStats,
+  TARGET_BATCH_MS,
+  TIMED_BATCHES,
+  MIN_TIMER_STEPS,
+  timerResolutionMs,
+  timeBatches,
+  longEnoughForTimer,
+  compareOps,
+  formatMs,
+} from './bench';
 
-type OpStats = { median: number; min: number; max: number };
-type SchemeStats = { keygen: OpStats; encaps: OpStats; decaps: OpStats; loadMs: number };
-type CompareStats = { samples: number; warmup: number; frodo: SchemeStats; mlkem: SchemeStats };
+type BenchOp = 'keygen' | 'encaps' | 'decaps';
+type SchemeStats = Record<BenchOp, BatchStats> & { loadMs: number };
+type CompareStats = { resolutionMs: number; frodo: SchemeStats; mlkem: SchemeStats };
+
+// Exhibit titles, in tab order (TABS). The tab strip, the narrow-screen exhibit
+// bar and its Previous/Next buttons all read from here.
+const TAB_TITLES: Record<TabId, string> = {
+  lwe: 'LWE Problem',
+  keygen: 'Key Generation',
+  kem: 'Encap / Decap',
+  compare: 'Frodo vs ML-KEM',
+  errors: 'Error Distribution',
+  frost: 'MAMBA-Frost',
+  landscape: 'PQ Landscape',
+  divide: 'Research &amp; Standards',
+};
 
 // ── Teaching spine ──────────────────────────────────────────────────────────
 // Each exhibit answers one learner question (shown at the top) and closes with a
 // short "you should now understand" recall summary (shown at the bottom).
 const OBJECTIVES: Record<TabId, string> = {
-  lwe: 'Why does adding a little error make easy linear algebra hard?',
+  lwe: 'Why does adding a little error stop exact linear algebra, and what else does LWE need before it is hard?',
   keygen: 'Where do A, S, E, and B show up in a real FrodoKEM keypair — and why is it so big?',
   kem: 'How do two parties derive the same secret without ever sending it?',
   compare: 'What does FrodoKEM actually pay — in bytes and milliseconds — to avoid ring structure?',
   errors: 'Why must the error be small enough to decode yet random enough to hide the secret?',
   frost: 'Can public quantization supply the error, and how does an eight-dimensional decoder help recover a message?',
   landscape: 'If FrodoKEM is so conservative, why is it not the default KEM?',
-  divide: 'Why do NIST and China disagree about whether to trust algebraic structure?',
+  divide: 'Where are researchers working on lattices without ring structure, and what have standards bodies actually chosen?',
 };
 
 const TAKEAWAYS: Record<TabId, string[]> = {
   lwe: [
     'Without noise, (a, b) pairs are a solvable linear system — Gaussian elimination recovers s exactly.',
-    'Add small errors and the equations become mutually inconsistent; no exact solution survives. That gap is the LWE hardness.',
+    'Add small errors and the equations become mutually inconsistent, so exact solving fails. Noise alone is not hardness: LWE is believed hard only with a large enough dimension and a well-chosen modulus, secret and error. At n = 3 the secret can still be found in other ways.',
   ],
   keygen: [
     'A real keypair is B = A·S + E mod q, published as (seedA, B); A is regenerated from the seed, never stored.',
@@ -90,7 +114,8 @@ const TAKEAWAYS: Record<TabId, string[]> = {
   ],
   divide: [
     'Structured lattices (ML-KEM) are fast but carry an extra algebraic attack surface the base LWE proof does not cover.',
-    'Both NIST (HQC backup) and China (structureless S-Cloud+) are hedging the same uncertainty in different ways.',
+    'Research focus is not a national choice. Researchers in China have published designs without ring structure, such as Scloud+, but no Chinese national standard has been selected.',
+    'NIST’s backup KEM, HQC, is built on error-correcting codes, not lattices. It adds a second algorithm family in case ML-KEM proves vulnerable; it does not validate any particular Chinese candidate.',
   ],
 };
 
@@ -111,7 +136,7 @@ const CHECKPOINTS: Record<string, Checkpoint> = {
       { value: 'no', label: 'No, only approximately' },
     ],
     correct: 'yes',
-    explain: 'With e = 0 the samples are an ordinary linear system over Z₉₇, so elimination recovers s exactly. Noise is the only thing that makes LWE hard.',
+    explain: 'With e = 0 the samples are an ordinary linear system over Z₉₇, so elimination recovers s exactly. Noise stops this exact solving, but noise alone does not make LWE hard. Hardness also needs a large dimension n (the number of unknowns), a suitable modulus q, and well-chosen distributions (the rules for picking values) for the secret and the errors. Here n = 3 and q = 97, so there are fewer than a million possible secrets; with small noise a computer can simply try them all.',
   },
   'lwe-noisy': {
     id: 'lwe-noisy',
@@ -121,7 +146,7 @@ const CHECKPOINTS: Record<string, Checkpoint> = {
       { value: 'no', label: 'No, they become inconsistent' },
     ],
     correct: 'no',
-    explain: 'Each sample carries its own error, so a secret fit to three noisy equations leaves nonzero residuals on the rest. That inconsistency is exactly what hides s.',
+    explain: 'Each sample carries its own error, so a secret fit to three noisy equations leaves nonzero residuals (leftover differences) on the rest. That inconsistency defeats ordinary exact solving. It does not hide s by itself: at this toy size s can still be found by other means. Only with real-size, well-chosen parameters is the problem believed hard.',
   },
   'kem-tamper': {
     id: 'kem-tamper',
@@ -388,6 +413,26 @@ function renderObjective(tab: TabId): string {
   return `<p class="objective"><span class="objective-tag">Goal</span> ${OBJECTIVES[tab]}</p>`;
 }
 
+// On a phone the tab strip shrinks to numbered buttons. This bar keeps the
+// current exhibit's number and title in view and offers Previous / Next.
+// Wider screens hide it (style.css) and keep the full tab strip.
+function renderExhibitBar(): string {
+  const index = TABS.indexOf(state.activeTab);
+  const step = (offset: -1 | 1): string => {
+    const target = TABS[index + offset];
+    if (!target) return '<span class="exhibit-step-spacer"></span>';
+    const word = offset < 0 ? 'Previous' : 'Next';
+    const arrowBefore = offset < 0 ? '<span aria-hidden="true">‹ </span>' : '';
+    const arrowAfter = offset > 0 ? '<span aria-hidden="true"> ›</span>' : '';
+    return `<button type="button" class="exhibit-step" id="exhibit-${word.toLowerCase()}" data-exhibit-step="${target}">${arrowBefore}${word}<span class="sr-only"> exhibit: ${index + offset + 1}. ${TAB_TITLES[target]}</span>${arrowAfter}</button>`;
+  };
+  return `<div class="exhibit-bar">
+      ${step(-1)}
+      <p class="exhibit-current"><span class="exhibit-count">Exhibit ${index + 1} of ${TABS.length}</span> <strong class="exhibit-title">${TAB_TITLES[state.activeTab]}</strong></p>
+      ${step(1)}
+    </div>`;
+}
+
 // Bridges the conceptual slice in Exhibit 1 to the real scheme, so learners don't
 // mistake the n=3 toy for a miniature of all of FrodoKEM's internals.
 function renderToyRealBridge(): string {
@@ -441,11 +486,45 @@ function renderCheckpoint(id: string): string {
   </div>`;
 }
 
-function fmtOp(op: 'keygen' | 'encaps' | 'decaps', scheme: 'frodo' | 'mlkem'): string {
+function fmtOp(op: BenchOp, scheme: 'frodo' | 'mlkem'): string {
   const s = state.compareStats;
   if (!s) return '--';
   const o = s[scheme][op];
-  return `${o.median.toFixed(3)} ms <span class="op-range">(${o.min.toFixed(3)}–${o.max.toFixed(3)})</span>`;
+  const short = longEnoughForTimer(o, s.resolutionMs) ? '' : ' <span class="op-range">(batches too short for this timer)</span>';
+  return `${formatMs(o.median)} ms <span class="op-range">(${formatMs(o.min)}–${formatMs(o.max)})</span>${short}`;
+}
+
+/** The timer resolution as students read it, or a plain note that the clock never moved. */
+function fmtResolution(ms: number): string {
+  return Number.isFinite(ms) ? `${formatMs(ms)} ms` : 'unknown (the clock did not move during the check)';
+}
+
+/**
+ * Exhibit 4's headline. The key-generation ratio is printed only when every
+ * batch of both schemes spans at least MIN_TIMER_STEPS timer steps, and then
+ * only to two significant figures, with its range across batches.
+ */
+function benchHeadline(s: CompareStats): string {
+  const verdict = compareOps(s.frodo.keygen, s.mlkem.keygen, s.resolutionMs);
+  if (verdict.kind === 'too-fast') {
+    const who = verdict.who === 'fast' ? 'ML-KEM-768' : 'FrodoKEM-976';
+    const why = Number.isFinite(s.resolutionMs)
+      ? `its shortest batch lasted ${formatMs(verdict.shortestBatchMs)} ms, less than ${MIN_TIMER_STEPS} steps of ${fmtResolution(s.resolutionMs)}`
+      : 'the clock did not move during the resolution check';
+    return `Measured on this device, but ${who} key generation is too fast to compare reliably with this timer: ${why}. No ratio is shown.`;
+  }
+  const x = (n: number): string => `${n.toLocaleString('en-US')}×`;
+  const range = verdict.low === verdict.high ? '' : ` (range across batches: ${x(verdict.low)} to ${x(verdict.high)})`;
+  return `Measured on this device. FrodoKEM-976 key generation took about ${x(verdict.ratio)} as long as ML-KEM-768 key generation${range}. Every batch lasted at least ${verdict.minSteps.toLocaleString('en-US')} timer steps, so the timer’s coarseness cannot explain the gap. The ratio is rounded to two significant figures; absolute times vary by machine and browser.`;
+}
+
+function renderBenchMethod(): string {
+  const s = state.compareStats;
+  if (!s) return '';
+  const runs = (scheme: SchemeStats): string =>
+    (['keygen', 'encaps', 'decaps'] as const).map((op) => scheme[op].opsPerBatch.toLocaleString('en-US')).join(' / ');
+  return `<p class="bench-method">Method: this browser's timer moves in steps of ${fmtResolution(s.resolutionMs)}. That step is its resolution: the smallest change we saw in the browser's clock, performance.now(). One ML-KEM-768 operation can take less than a few steps, so timing it once would mostly measure the timer. Instead, each operation runs many times in a batch that lasts at least ${TARGET_BATCH_MS} ms, and the batch time is divided by the number of runs. Warm-up batches grow until one reaches ${TARGET_BATCH_MS} ms; they are not counted. Then ${TIMED_BATCHES} timed batches per operation give the median time per operation, with the fastest and slowest batch in brackets. A ratio is printed only if every batch of both schemes lasted at least ${MIN_TIMER_STEPS} timer steps.</p>
+        <p class="bench-method">Runs per batch (key generation / encapsulation / decapsulation): FrodoKEM-976 ${runs(s.frodo)}; ML-KEM-768 ${runs(s.mlkem)}. Each encapsulation batch uses a fresh key pair, so no eFrodoKEM public key received more than ${s.frodo.encaps.opsPerBatch.toLocaleString('en-US')} ciphertexts (the limit is ${MAX_CIPHERTEXTS}). One-time WASM load, not counted: FrodoKEM-976 ${s.frodo.loadMs.toFixed(0)} ms, ML-KEM-768 ${s.mlkem.loadMs.toFixed(0)} ms.</p>`;
 }
 
 function renderGlossary(): string {
@@ -532,15 +611,9 @@ function render(scrollTab = true): void {
     </div>
 
     <nav class="tabs" role="tablist" aria-label="FrodoKEM exhibits">
-      <button class="tab ${state.activeTab === 'lwe' ? 'active' : ''}" data-tab="lwe" role="tab" id="tab-lwe" aria-selected="${state.activeTab === 'lwe'}" aria-controls="panel-lwe">1. LWE Problem</button>
-      <button class="tab ${state.activeTab === 'keygen' ? 'active' : ''}" data-tab="keygen" role="tab" id="tab-keygen" aria-selected="${state.activeTab === 'keygen'}" aria-controls="panel-keygen">2. Key Generation</button>
-      <button class="tab ${state.activeTab === 'kem' ? 'active' : ''}" data-tab="kem" role="tab" id="tab-kem" aria-selected="${state.activeTab === 'kem'}" aria-controls="panel-kem">3. Encap / Decap</button>
-      <button class="tab ${state.activeTab === 'compare' ? 'active' : ''}" data-tab="compare" role="tab" id="tab-compare" aria-selected="${state.activeTab === 'compare'}" aria-controls="panel-compare">4. Frodo vs ML-KEM</button>
-      <button class="tab ${state.activeTab === 'errors' ? 'active' : ''}" data-tab="errors" role="tab" id="tab-errors" aria-selected="${state.activeTab === 'errors'}" aria-controls="panel-errors">5. Error Distribution</button>
-      <button class="tab ${state.activeTab === 'frost' ? 'active' : ''}" data-tab="frost" role="tab" id="tab-frost" aria-selected="${state.activeTab === 'frost'}" aria-controls="panel-frost">6. MAMBA-Frost</button>
-      <button class="tab ${state.activeTab === 'landscape' ? 'active' : ''}" data-tab="landscape" role="tab" id="tab-landscape" aria-selected="${state.activeTab === 'landscape'}" aria-controls="panel-landscape">7. PQ Landscape</button>
-      <button class="tab ${state.activeTab === 'divide' ? 'active' : ''}" data-tab="divide" role="tab" id="tab-divide" aria-selected="${state.activeTab === 'divide'}" aria-controls="panel-divide">8. The Global Divide</button>
+      ${TABS.map((id, i) => `<button class="tab ${state.activeTab === id ? 'active' : ''}" data-tab="${id}" role="tab" id="tab-${id}" aria-selected="${state.activeTab === id}" aria-controls="panel-${id}" aria-label="${i + 1}. ${TAB_TITLES[id]}"><span class="tab-num">${i + 1}</span><span class="tab-name">. ${TAB_TITLES[id]}</span></button>`).join('\n      ')}
     </nav>
+    ${renderExhibitBar()}
     <p class="kbd-hint" aria-hidden="true">Navigate: <kbd>←</kbd> <kbd>→</kbd> arrow keys</p>
 
     ${renderGlossary()}
@@ -551,7 +624,7 @@ function render(scrollTab = true): void {
         <h2>Learning With Errors (LWE) from first principles <span class="badge badge-real">Real math</span></h2>
         <p>LWE was introduced by Regev (2005)<sup class="cite"><a href="#ref-1">[1]</a></sup>. Given noisy linear equations over Z<sub>q</sub>, recover secret vector s.</p>
         <p>Formal sample: pick random a ∈ Z<sub>q</sub><sup>n</sup>, compute b = ⟨a, s⟩ + e mod q with small error e. Given many (a,b), recover s.</p>
-        <p>Without noise this is linear algebra; with noise, equations become inconsistent and decoding is hard.</p>
+        <p>Without noise this is linear algebra. With noise, the equations become inconsistent and exact solving fails. At real sizes, with well-chosen parameters, recovering s is believed hard.</p>
         <blockquote>Educational LWE — toy parameters, not production. The interactive demo uses n=3 and q=97. Its default error is e ∈ {-1, 0, 1}; the learner-controlled slider can widen that range through ±48 to explore when solving collapses.</blockquote>
         <details class="reality-panel">
           <summary>Reality check — this exhibit</summary>
@@ -721,7 +794,7 @@ function render(scrollTab = true): void {
       ${renderObjective('kem')}
       <article class="card">
         <h2>Encapsulation and decapsulation <span class="badge badge-real">Real · liboqs WASM</span></h2>
-        <p><strong>eFrodoKEM-*-AES, few-ciphertext variant.</strong> This action permits at most 255 ciphertexts per public key, then requires a new keypair. Used: ${state.kemAlicePk ? ciphertextCount(state.kemAlicePk) : 0}/255. Re-rendering does not reset usage. The benchmark uses 14 ciphertexts per fresh key. Reusable salted FrodoKEM adds ${Object.values(REUSABLE_PARAMETERS).map(p => p.saltBytes).join('/')}-byte salts for 640/976/1344 and doubles seedSE from ${Object.values(REUSABLE_PARAMETERS).map(p => p.ephemeralSeedSEBytes).join('/')} to ${Object.values(REUSABLE_PARAMETERS).map(p => p.seedSEBytes).join('/')} bytes. See the <a href="https://frodokem.org/files/FrodoKEM-annex-20230418.pdf">April 18, 2023 rationale</a> and <a href="https://datatracker.ietf.org/doc/draft-longa-cfrg-frodokem/03/">June 22, 2026 draft -03</a> (individual Informational Internet-Draft, not a final standard).</p><p>Encapsulation (run for real): sample S′, E′, E″, compute B′ = S′·A + E′ and V = S′·B + E″, encode a random message, output ciphertext (B′, C), derive the shared secret via KDF<sup class="cite"><a href="#ref-4">[4]</a></sup>.</p>
+        <p><strong>eFrodoKEM-*-AES, few-ciphertext variant.</strong> This action permits at most 255 ciphertexts per public key, then requires a new keypair. Used: ${state.kemAlicePk ? ciphertextCount(state.kemAlicePk) : 0}/255. Re-rendering does not reset usage. The Exhibit 4 benchmark makes a fresh key pair for each timed batch and stays under the limit. Reusable salted FrodoKEM adds ${Object.values(REUSABLE_PARAMETERS).map(p => p.saltBytes).join('/')}-byte salts for 640/976/1344 and doubles seedSE from ${Object.values(REUSABLE_PARAMETERS).map(p => p.ephemeralSeedSEBytes).join('/')} to ${Object.values(REUSABLE_PARAMETERS).map(p => p.seedSEBytes).join('/')} bytes. See the <a href="https://frodokem.org/files/FrodoKEM-annex-20230418.pdf">April 18, 2023 rationale</a> and <a href="https://datatracker.ietf.org/doc/draft-longa-cfrg-frodokem/03/">June 22, 2026 draft -03</a> (individual Informational Internet-Draft, not a final standard).</p><p>Encapsulation (run for real): sample S′, E′, E″, compute B′ = S′·A + E′ and V = S′·B + E″, encode a random message, output ciphertext (B′, C), derive the shared secret via KDF<sup class="cite"><a href="#ref-4">[4]</a></sup>.</p>
         <p>Decapsulation (run for real): compute W = B′·S, recover the message, re-encapsulate to validate, and derive the same shared secret.</p>
         <div class="controls">
           <button id="kem-gen" ${state.kemBusy ? 'disabled' : ''}>1 · Generate Alice keypair</button>
@@ -779,11 +852,11 @@ function render(scrollTab = true): void {
       ${renderObjective('compare')}
       <article class="card">
         <h2>FrodoKEM vs ML-KEM: conservative choice <span class="badge badge-real">Real · measured here</span></h2>
-        <p>Size and security data below are from published specifications<sup class="cite"><a href="#ref-3">[3]</a></sup><sup class="cite"><a href="#ref-4">[4]</a></sup>. The timing rows are <strong>measured on your device</strong> — warm-up runs first, then the median (and min–max range) of real liboqs WASM keygen/encaps/decaps runs.</p>
+        <p>Size and security data below are from published specifications<sup class="cite"><a href="#ref-3">[3]</a></sup><sup class="cite"><a href="#ref-4">[4]</a></sup>. The timing rows are <strong>measured on your device</strong>. Each real liboqs WASM operation runs in batches long enough for the browser's timer; the table shows the median time per operation and the range across batches.</p>
         ${renderCheckpoint('compare')}
         <button id="run-compare" ${state.compareBusy ? 'disabled' : ''}>${state.compareBusy ? 'Benchmarking…' : 'Run real benchmark (eFrodoKEM-976-AES vs ML-KEM-768)'}</button>
-        <p role="status" aria-live="polite">${state.compareBench}</p>
-        ${state.compareStats ? `<p class="bench-method">Method: ${state.compareStats.warmup} warm-up run(s) discarded, then ${state.compareStats.samples} measured samples per operation. One-time WASM load (excluded from op timings): FrodoKEM-976 ${state.compareStats.frodo.loadMs.toFixed(0)} ms, ML-KEM-768 ${state.compareStats.mlkem.loadMs.toFixed(0)} ms.</p>` : ''}
+        <p role="status" aria-live="polite" id="compare-status">${state.compareBench}</p>
+        ${renderBenchMethod()}
         <details class="reality-panel">
           <summary>Reality check — this exhibit</summary>
           <div class="reality-content">
@@ -826,7 +899,7 @@ function render(scrollTab = true): void {
         <p>Maximum conservatism and size is acceptable → <strong>FrodoKEM-976</strong>.</p>
         <p>Archive secrecy horizon 20+ years → <strong>FrodoKEM-1344</strong>.</p>
         <p>Need smallest keys and fastest operation → <strong>ML-KEM-512</strong>.</p>
-        <p>Maximum assurance recommendation: <code>SS = KDF(SS_mlkem || SS_frodo)</code>.</p>
+        <p>Maximum assurance → combine <strong>ML-KEM + FrodoKEM</strong> through a specified hybrid combiner, not the bare <code>SS = KDF(SS_mlkem || SS_frodo)</code> shown in the walkthrough below.</p>
         <p>Kyber Vault cross-link: <a href="https://systemslibrarian.github.io/crypto-lab-kyber-vault/" target="_blank" rel="noopener">https://systemslibrarian.github.io/crypto-lab-kyber-vault/</a></p>
         </div>
       </article>
@@ -991,7 +1064,7 @@ function render(scrollTab = true): void {
           <button class="collapsible-toggle" aria-expanded="${state.openCollapsibles.has('belt-suspenders')}" data-collapse="belt-suspenders">Belt-and-suspenders recommendation</button>
           <div class="collapsible-body ${state.openCollapsibles.has('belt-suspenders') ? 'open' : ''}" id="belt-suspenders">
           <p>For most deployments, ML-KEM-768 is enough. For highest assurance, combine ML-KEM-768 + FrodoKEM-976.</p>
-          <p>Hybrid secret derivation: <code>SS = KDF(SS_mlkem || SS_frodo)</code>. Security holds if either KEM remains secure.</p>
+          <p>Hybrid secret derivation, as this demo does it: <code>SS = KDF(SS_mlkem || SS_frodo)</code>, which joins the two secrets and hashes them. The goal is a key that stays secure if either KEM survives. That property holds for a properly designed combiner that also binds the ciphertexts and the context (labels saying which protocol and which keys the secret belongs to). This one-line demo does not establish it, so do not deploy the bare construction.</p>
           <p>20-year horizon framing: FrodoKEM is explicit insurance against uncertain long-term structural risk.</p>
           <p>Deployment notes: FrodoKEM was originated at Microsoft Research. It is not part of the mainstream TLS stacks — Amazon's s2n-tls, for instance, documents ML-KEM as the only post-quantum key exchange it supports — so expect to reach for it deliberately rather than find it on by default.</p>
           </div>
@@ -1009,8 +1082,10 @@ function render(scrollTab = true): void {
       ${renderObjective('divide')}
 
       <article class="card evidence-key">
-        <h2>How to read this exhibit</h2>
-        <p>This is the one exhibit where fact, decision, and interpretation mix. Each claim below is tagged so you can tell them apart:</p>
+        <h2 class="divide-title">Research directions and standards context</h2>
+        <p>This exhibit keeps two questions apart. Where are researchers working? And what have standards bodies actually chosen? A research focus is not a national decision.</p>
+        <h3>How to read this exhibit</h3>
+        <p>Fact, decision, and interpretation mix here, so each claim below is tagged:</p>
         <ul class="evidence-legend">
           <li><span class="ev ev-spec">Published spec</span> in a public, peer-reviewable document</li>
           <li><span class="ev ev-decision">Standards decision</span> an official standards-body action</li>
@@ -1021,25 +1096,25 @@ function render(scrollTab = true): void {
       </article>
 
       <article class="card">
-        <h2>Two Philosophies, One Problem <span class="badge badge-real">Sourced analysis</span></h2>
+        <h2>Structured and unstructured lattices <span class="badge badge-real">Sourced analysis</span></h2>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Standards and algorithm comparison">
           <table class="divide-table">
-            <caption class="sr-only">Structured vs structureless lattice comparison</caption>
+            <caption class="sr-only">Structured vs unstructured lattice comparison</caption>
             <thead>
               <tr>
                 <th scope="col"></th>
-                <th scope="col">Structured Lattices (NIST path)</th>
-                <th scope="col">Structureless Lattices (China path)</th>
+                <th scope="col">Structured lattices</th>
+                <th scope="col">Unstructured (plain) lattices</th>
               </tr>
             </thead>
             <tbody>
               <tr><td>Math basis</td><td>Ring-LWE / Module-LWE</td><td>Plain LWE (no ring)</td></tr>
               <tr><td>Speed</td><td>Fast — NTT-optimized</td><td>Slower — matrix multiply</td></tr>
               <tr><td>Key sizes</td><td>Compact (~800 B – 1.5 KB)</td><td>Large (~10–20 KB)</td></tr>
-              <tr><td>Security proof</td><td>Reduction gap exists</td><td>Cleaner worst-case reduction</td></tr>
+              <tr><td>Security assumption</td><td>LWE plus ring or module structure</td><td>Plain LWE, no extra structure</td></tr>
               <tr class="divide-highlight"><td>Polynomial ring structure</td><td>Present</td><td>Absent</td></tr>
-              <tr><td>Standards status</td><td>NIST FIPS 203/204 (2024)</td><td>China target: ~2028–2029</td></tr>
-              <tr><td>Named algorithms</td><td>ML-KEM, ML-DSA, FALCON</td><td>S-Cloud+ (ePrint 2024/1306)</td></tr>
+              <tr><td>Standards status</td><td>NIST FIPS 203/204 (2024)</td><td>FrodoKEM: ISO/IEC 18033-2:2006/Amd 2:2026<sup class="cite"><a href="#ref-10">[10]</a></sup>. No Chinese national standard selected yet.</td></tr>
+              <tr><td>Named algorithms</td><td>ML-KEM, ML-DSA, FALCON</td><td>FrodoKEM; Scloud+ (ePrint 2024/1306, a research design)</td></tr>
             </tbody>
           </table>
         </div>
@@ -1051,54 +1126,52 @@ function render(scrollTab = true): void {
       </article>
 
       <article class="card">
-        <h2>S-Cloud+ and the Structureless Bet</h2>
+        <h2>Research focus: Scloud+, a design without ring structure</h2>
         <div class="caveat-box" role="note">
-          <strong>⚠ A published paper, not yet a standard.</strong> <span class="ev ev-spec">Published spec</span> S-Cloud+ <em>does</em> have a published cryptographic specification: Wang et al., "Scloud+: a Lightweight LWE-based KEM without Ring/Module Structure", IACR ePrint 2024/1306, published at SSR 2024<sup class="cite"><a href="#ref-9">[9]</a></sup>. It gives three parameter sets, key and ciphertext sizes, core-SVP security estimates and a decryption-failure analysis; the sibling demo <a href="https://systemslibrarian.github.io/crypto-lab-scloud-vault/" target="_blank" rel="noopener">scloud-vault</a> is built on it. <span class="ev ev-unknown">Unknown</span> What is not public is the <em>standard</em>: no Chinese national standard has been issued, and which design or parameters it will name is still open.
+          <strong>⚠ A published paper, not yet a standard.</strong> <span class="ev ev-spec">Published spec</span> Scloud+ <em>does</em> have a published cryptographic specification: Wang et al., "Scloud+: a Lightweight LWE-based KEM without Ring/Module Structure", IACR ePrint 2024/1306, published at SSR 2024<sup class="cite"><a href="#ref-9">[9]</a></sup>. It gives three parameter sets, key and ciphertext sizes, core-SVP security estimates and a decryption-failure analysis; the sibling demo <a href="https://systemslibrarian.github.io/crypto-lab-scloud-vault/" target="_blank" rel="noopener">scloud-vault</a> is built on it. <span class="ev ev-unknown">Unknown</span> What is not public is the <em>standard</em>: no Chinese national standard has been issued, and which design or parameters it will name is still open.
         </div>
+        <p><span class="ev ev-spec">Published spec</span> Scloud+ comes from researchers in China. Its authors are at Tsinghua University, the Communication University of China, Huawei, the Shandong Institute of Blockchain, and the Digital Currency Institute of the People's Bank of China<sup class="cite"><a href="#ref-9">[9]</a></sup>. Like FrodoKEM, it uses plain (unstructured) LWE, with no ring or module structure. Its abstract calls this "a conservative choice", because it resists "potential attacks exploiting algebraic structures", and names the cost: "limited computational and communication efficiency"<sup class="cite"><a href="#ref-9">[9]</a></sup>.</p>
         <blockquote>
           <span class="ev ev-statement">Public statement</span>
           International standards based on algebraic lattices "have some degree of security degradation," whereas "structureless cryptographic algorithms basically do not have this problem."
           <footer>— Wang Xiaoyun, Tsinghua University, as reported by Reuters from the National People's Congress, Beijing, 19 March 2026<sup class="cite"><a href="#ref-8">[8]</a></sup></footer>
         </blockquote>
-        <p>China's leading structureless algorithm candidate is S-Cloud+, promoted as the domestic alternative to ML-KEM. <span class="ev ev-interp">Interpretation</span> Its stated design philosophy mirrors FrodoKEM: plain LWE over an integer matrix, no ring structure, no NTT. <span class="ev ev-unknown">Unknown</span> Its parameter sets, key sizes and security estimates are published (ePrint 2024/1306<sup class="cite"><a href="#ref-9">[9]</a></sup>); which of them a Chinese national standard will adopt is not yet settled. What is signalled is the commitment: trade performance for the most conservative possible security foundation.</p>
-        <p><span class="ev ev-decision">Standards decision</span> On February 5, 2025, China's Institute of Commercial Cryptography Standards (商用密码标准研究院) issued a global call for next-generation commercial cryptographic algorithms — public-key, hash and block-cipher<sup class="cite"><a href="#ref-7">[7]</a></sup> — a direct parallel to NIST's 2016 competition, with a distinctly different technical direction baked in. Wang Xiaoyun projected a three-to-five year timeline to domestic standards, with finance and energy sectors first in line for migration.</p>
-        <p>The motivation is not purely mathematical. Every major technological power wants cryptographic independence — the ability to deploy standards it controls, audits, and trusts. China's earlier development of SM2, SM3, and SM4 (classical cryptography standards) and their mandatory domestic use established this pattern. S-Cloud+ is its post-quantum continuation.</p>
+        <p>Wang Xiaoyun of Tsinghua University is also listed as an author of the Scloud+ paper<sup class="cite"><a href="#ref-9">[9]</a></sup>. So the quotation is a researcher's view of a research direction. It is not a national standards decision.</p>
+        <p><span class="ev ev-unknown">Unknown</span> Scloud+'s parameter sets, key sizes and security estimates are published (ePrint 2024/1306<sup class="cite"><a href="#ref-9">[9]</a></sup>). Whether a Chinese national standard will use Scloud+, or any of its parameter sets, is not settled.</p>
+        <p><span class="ev ev-decision">Standards decision</span> On February 5, 2025, China's Institute of Commercial Cryptography Standards (商用密码标准研究院) issued a global call for next-generation commercial cryptographic algorithms — public-key, hash and block-cipher<sup class="cite"><a href="#ref-7">[7]</a></sup>. The call names the threat from quantum computing as its reason. Entries will be evaluated for security, performance and other features, and the winners will go on to standardization. The call welcomes public review and encourages international cooperation in algorithm design. It does not name a preferred design.</p>
+        <p><span class="ev ev-statement">Public statement</span> Wang Xiaoyun projected a three-to-five year timeline to domestic standards, with finance and energy sectors first in line for migration.</p>
       </article>
 
       <article class="card">
-        <h2>Even NIST Hedged</h2>
+        <h2>NIST's backup: a second algorithm family</h2>
         <p><span class="ev ev-decision">Standards decision</span> In March 2025, NIST selected <strong>HQC</strong> — a code-based algorithm using completely different mathematics (error-correcting codes, not lattices) — as the fifth algorithm to be standardized, and a backup KEM alongside ML-KEM<sup class="cite"><a href="#ref-5">[5]</a></sup>. Dustin Moody, NIST's PQC project lead, stated the rationale directly: having a fallback in case ML-KEM proves vulnerable.</p>
-        <p><span class="ev ev-interp">Interpretation</span> This reads as the Western establishment quietly acknowledging what China has said loudly: the algebraic lattice bet might not be safe forever.</p>
-        <ul>
-          <li><strong>China's approach:</strong> Don't use algebraic lattices to begin with. Use plain LWE (S-Cloud+).</li>
-          <li><strong>NIST's approach:</strong> Use algebraic lattices (ML-KEM) as the primary standard, but hold HQC in reserve in case of a breakthrough.</li>
-        </ul>
-        <p>Both strategies acknowledge the same risk. They differ in how much they trust the algebraic structure.</p>
+        <p><span class="ev ev-statement">Public statement</span> NIST's announcement says HQC "is based on different math than ML-KEM, which could be important if a weakness were discovered in ML-KEM", and that ML-KEM "will remain the recommended choice for general encryption"<sup class="cite"><a href="#ref-5">[5]</a></sup>. That is diversity of algorithm families. The announcement does not mention lattices without ring structure or any Chinese design, so HQC's selection does not validate a particular Chinese candidate.</p>
+        <p><span class="ev ev-interp">Interpretation</span> An unstructured lattice design and a code-based backup are two different hedges. Plain LWE avoids relying on ring structure, but a general advance against LWE could still affect it. HQC avoids lattices altogether.</p>
       </article>
 
       <article class="card">
-        <h2>FrodoKEM as the Bridge</h2>
-        <p>FrodoKEM is not S-Cloud+. But they are philosophical siblings — both plain LWE, both structureless, both accepting the performance cost to gain the cleaner security proof. The S-Cloud+ specification is already public<sup class="cite"><a href="#ref-9">[9]</a></sup>, and the math you have explored in Exhibits 1–5 of this demo is the math underneath it: plain LWE over an integer matrix, with ternary secrets and Barnes-Wall lattice coding layered on top. FrodoKEM is the working, publicly specified, NIST-evaluated embodiment of exactly the approach China has chosen as its strategic bet.</p>
+        <h2>FrodoKEM and Scloud+: the same basic idea</h2>
+        <p>FrodoKEM is not Scloud+. Both use plain LWE with no ring or module structure, and both accept larger keys and slower operations to avoid that structure<sup class="cite"><a href="#ref-9">[9]</a></sup>. The Scloud+ specification is already public<sup class="cite"><a href="#ref-9">[9]</a></sup>, and the math you have explored in Exhibits 1–5 of this demo is the math underneath it: plain LWE over an integer matrix, with ternary secrets and Barnes-Wall lattice coding layered on top. FrodoKEM itself was evaluated by NIST up to Round 3 and is now an ISO/IEC standard<sup class="cite"><a href="#ref-10">[10]</a></sup>.</p>
         <div class="timeline">
           <div class="timeline-item"><span class="timeline-year">2016</span><span class="timeline-text">FrodoKEM published (Bos et al., Microsoft Research)</span></div>
           <div class="timeline-item"><span class="timeline-year">2022</span><span class="timeline-text">FrodoKEM not advanced past NIST Round 3 — performance concerns</span></div>
           <div class="timeline-item"><span class="timeline-year">2024</span><span class="timeline-text">NIST finalizes ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA (FIPS 205)</span></div>
-          <div class="timeline-item"><span class="timeline-year">2024</span><span class="timeline-text">S-Cloud+ specification published (ePrint 2024/1306; SSR 2024)</span></div>
+          <div class="timeline-item"><span class="timeline-year">2024</span><span class="timeline-text">Scloud+ specification published (ePrint 2024/1306; SSR 2024)</span></div>
           <div class="timeline-item"><span class="timeline-year">2025</span><span class="timeline-text">NIST selects HQC as backup standard (March)</span></div>
           <div class="timeline-item"><span class="timeline-year">2025</span><span class="timeline-text">China's commercial-cryptography standards institute issues its global call for next-generation algorithms (February)</span></div>
-          <div class="timeline-item"><span class="timeline-year">2026</span><span class="timeline-text">Wang Xiaoyun announces S-Cloud+ direction at NPC (March)</span></div>
+          <div class="timeline-item"><span class="timeline-year">2026</span><span class="timeline-text">Wang Xiaoyun, a Scloud+ author, speaks in favour of structureless designs at the NPC (March)<sup class="cite"><a href="#ref-8">[8]</a></sup></span></div>
           <div class="timeline-item"><span class="timeline-year">2026</span><span class="timeline-text">FrodoKEM published as an ISO/IEC standard (ISO/IEC 18033-2:2006/Amd 2:2026, June)<sup class="cite"><a href="#ref-10">[10]</a></sup></span></div>
           <div class="timeline-item"><span class="timeline-year">2026</span><span class="timeline-text">The call's first-round KEM candidates go out for public evaluation. They include MAMBA-Frost (kem-20), another plain-LWE design, which takes its noise from public quantization instead of sampling it (<a href="#frost">Exhibit 6</a>)</span></div>
-          <div class="timeline-item"><span class="timeline-year">~2028</span><span class="timeline-text">China domestic PQC standards expected</span></div>
+          <div class="timeline-item"><span class="timeline-year">~2028</span><span class="timeline-text">China domestic PQC standards expected; no design has been selected yet</span></div>
         </div>
       </article>
 
       <article class="card">
         <h2>Explore the Full Landscape</h2>
         <ul>
-          <li><a href="https://systemslibrarian.github.io/crypto-lab-kyber-vault/" target="_blank" rel="noopener"><strong>kyber-vault</strong></a> — ML-KEM structured lattice KEM (the NIST standard that S-Cloud+ is the alternative to)</li>
+          <li><a href="https://systemslibrarian.github.io/crypto-lab-kyber-vault/" target="_blank" rel="noopener"><strong>kyber-vault</strong></a> — ML-KEM structured lattice KEM (the NIST standard; FrodoKEM and Scloud+ avoid its ring structure)</li>
           <li><a href="https://systemslibrarian.github.io/crypto-lab-dilithium-seal/" target="_blank" rel="noopener"><strong>dilithium-seal</strong></a> — ML-DSA structured lattice signatures (FIPS 204)</li>
-          <li><a href="https://systemslibrarian.github.io/crypto-lab-bike-vault/" target="_blank" rel="noopener"><strong>bike-vault</strong></a> — BIKE code-based KEM (same mathematical family as HQC, NIST's hedge)</li>
+          <li><a href="https://systemslibrarian.github.io/crypto-lab-bike-vault/" target="_blank" rel="noopener"><strong>bike-vault</strong></a> — BIKE code-based KEM (same mathematical family as HQC, NIST's backup)</li>
           <li><a href="https://systemslibrarian.github.io/crypto-lab-hqc-vault/" target="_blank" rel="noopener"><strong>hqc-vault</strong></a> — HQC code-based KEM (NIST's actual backup standard)</li>
           <li><a href="https://systemslibrarian.github.io/crypto-lab-scloud-vault/" target="_blank" rel="noopener"><strong>scloud-vault</strong></a> — Scloud+, the unstructured-LWE KEM of ePrint 2024/1306, with ternary secrets and BW₃₂ lattice coding</li>
         </ul>
@@ -1133,7 +1206,24 @@ function render(scrollTab = true): void {
 
     <section class="insight-panel">
       <h2>What This Demonstrates</h2>
-      <p>Most explanations of FrodoKEM focus on its difference from ML-KEM: no ring structure. This demo shows the concrete cost of that conservatism — a 15,632-byte public key versus 1,184 bytes — and lets you explore why the error distribution is the real engineering bottleneck. The toy LWE exhibit makes visible how adding a single unit of noise to a solvable linear system makes it inconsistent, which is exactly the hardness guarantee that secures the full-scale scheme.</p>
+      <p>Most explanations of FrodoKEM focus on its difference from ML-KEM: no ring structure. This demo shows the concrete cost of that conservatism — a 15,632-byte public key versus 1,184 bytes — and lets you explore why the error distribution is the real engineering bottleneck. The toy LWE exhibit makes visible how adding a single unit of noise to a solvable linear system makes it inconsistent. That defeats exact solving. Only at full scale, with well-chosen parameters, does it become the hardness assumption FrodoKEM relies on.</p>
+    </section>
+
+    <section class="synthesis-panel" aria-labelledby="synthesis-title">
+      <h2 id="synthesis-title">Put it together: choose a KEM</h2>
+      <p>A system has a <strong>bandwidth budget</strong>: a limit on how many bytes each key exchange may send. Its data also needs <strong>long-term confidentiality</strong>: it must stay secret for decades, even if someone records the traffic today and attacks it years later. Would you choose ML-KEM, FrodoKEM, or a hybrid of both? Why? Use the sizes from Exhibits 2–4 and the guidance in Exhibit 7.</p>
+      <details class="reality-panel synthesis-answer">
+        <summary>Show a model answer</summary>
+        <div class="synthesis-body">
+          <p>Count the bytes first. One exchange sends a public key one way and a ciphertext back. ML-KEM-768: 1,184 + 1,088 = 2,272 bytes. eFrodoKEM-976, the variant this lab runs: 15,632 + 15,744 = 31,376 bytes. A hybrid sends both: 33,648 bytes.</p>
+          <ul>
+            <li>If the budget is only a few kilobytes, choose <strong>ML-KEM-768</strong>. It is the only one that fits, and it is the standard default (FIPS 203).</li>
+            <li>If the budget allows about 34 KB and the secret must last decades, choose a <strong>hybrid of ML-KEM-768 and FrodoKEM-976</strong>. FrodoKEM does not rely on ring or module structure, so a new attack on that structure may have no direct counterpart against it. Both BSI and the EU guidance recommend FrodoKEM only in combination with another key-agreement mechanism, not on its own<sup class="cite"><a href="#ref-11">[11]</a></sup><sup class="cite"><a href="#ref-12">[12]</a></sup>.</li>
+            <li><strong>FrodoKEM alone</strong> is the weakest answer. It costs almost as many bytes as the hybrid, and that guidance recommends it only in combination.</li>
+          </ul>
+          <p>If you choose the hybrid, join the two secrets with a specified hybrid combiner, not this page's one-line hash.</p>
+        </div>
+      </details>
     </section>
 
   </main>
@@ -1148,7 +1238,7 @@ function render(scrollTab = true): void {
         <li id="ref-2">Bos, J. W., Costello, C., Ducas, L., Mironov, I., Naehrig, M., Nikolaenko, V., Raghunathan, A., Stebila, D. (2016). "Frodo: Take off the Ring! Practical, Quantum-Secure Key Exchange from LWE." <em>ACM CCS 2016</em>. <a href="https://doi.org/10.1145/2976749.2978425" target="_blank" rel="noopener">doi:10.1145/2976749.2978425</a></li>
         <li id="ref-3">NIST (2024). "Module-Lattice-Based Key-Encapsulation Mechanism Standard." <em>FIPS 203</em>. <a href="https://doi.org/10.6028/NIST.FIPS.203" target="_blank" rel="noopener">doi:10.6028/NIST.FIPS.203</a></li>
         <li id="ref-4">Naehrig, M. et al. (2017–2023). "FrodoKEM: Learning With Errors Key Encapsulation." NIST PQC Round 3 Submission &amp; Specification. <a href="https://frodokem.org/" target="_blank" rel="noopener">frodokem.org</a></li>
-        <li id="ref-5">NIST (2025). "NIST Selects HQC as Fifth Algorithm for Post-Quantum Cryptography Standardization." Press Release, March 11, 2025. <a href="https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-cryptography" target="_blank" rel="noopener">nist.gov</a></li>
+        <li id="ref-5">NIST (2025). "NIST Selects HQC as Fifth Algorithm for Post-Quantum Encryption." News release, March 11, 2025. <a href="https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption" target="_blank" rel="noopener">nist.gov</a></li>
         <li id="ref-6">Lyubashevsky, V., Peikert, C., Regev, O. (2010). "On Ideal Lattices and Learning with Errors Over Rings." <em>EUROCRYPT 2010</em>, LNCS 6110, pp. 1–23. <a href="https://doi.org/10.1007/978-3-642-13190-5_1" target="_blank" rel="noopener">doi:10.1007/978-3-642-13190-5_1</a></li>
         <li id="ref-7">Institute of Commercial Cryptography Standards / 商用密码标准研究院 (2025). "关于开展新一代商用密码算法征集活动的公告" ("Announcement on launching the solicitation of next-generation commercial cryptographic algorithms"), February 5, 2025, issued under the work arrangements of the Cryptography Industry Standardization Technical Committee (密码行业标准化技术委员会). <a href="https://www.niccs.org.cn/symmbzyjy/tzgg/pc/content/1937422988373135360/content_1937422988373135360.html" target="_blank" rel="noopener">niccs.org.cn</a></li>
         <li id="ref-8">Chen, L. (2026). "China likely to have standards for post-quantum cryptography in 3 years, expert says." <em>Reuters</em>, Beijing, March 19, 2026 — Wang Xiaoyun's remarks on structureless lattice cryptography, made on the sidelines of the National People's Congress; the quotation above is the wire story's translation. <a href="https://www.yahoo.com/news/articles/china-likely-standards-post-quantum-035603345.html" target="_blank" rel="noopener">Reuters wire story</a></li>
@@ -1171,6 +1261,19 @@ function render(scrollTab = true): void {
       history.pushState(null, '', '#' + state.activeTab);
       render();
       appRoot.querySelector<HTMLButtonElement>('#tab-' + state.activeTab)?.focus({ preventScroll: true });
+    });
+  });
+
+  // Narrow-screen Previous / Next. Focus stays on the same button after the
+  // re-render, or moves to the new tab if that button is gone (first or last exhibit).
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-exhibit-step]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.id;
+      state.activeTab = button.dataset.exhibitStep as TabId;
+      history.pushState(null, '', '#' + state.activeTab);
+      render();
+      (appRoot.querySelector<HTMLButtonElement>('#' + id) ?? appRoot.querySelector<HTMLButtonElement>('#tab-' + state.activeTab))
+        ?.focus({ preventScroll: true });
     });
   });
 
@@ -1491,14 +1594,20 @@ function render(scrollTab = true): void {
   runCompare?.addEventListener('click', async () => {
     if (state.compareBusy) return;
     state.compareBusy = true;
-    state.compareBench = 'Benchmarking real keygen / encaps / decaps in your browser…';
+    state.compareBench = 'Benchmarking real key generation, encapsulation and decapsulation in your browser…';
     render();
+    // Progress goes straight into the status line; a full render per step would
+    // rebuild the whole page while the benchmark runs.
+    const progress = (text: string): void => {
+      state.compareBench = text;
+      const line = appRoot.querySelector<HTMLElement>('#compare-status');
+      if (line) line.textContent = text;
+    };
     try {
-      // REAL benchmark of actual liboqs WASM ops on THIS device. We measure the
-      // one-time WASM load separately, run warm-up iterations (discarded) so the
-      // JIT has settled, then report median + min/max over the recorded samples.
-      const warmup = 2;
-      const samples = 11;
+      // REAL benchmark of actual liboqs WASM ops on THIS device. The one-time
+      // WASM load is measured separately. Each operation is timed in batches of
+      // at least TARGET_BATCH_MS (see bench.ts), because a single ML-KEM
+      // operation is close to the browser timer's resolution.
       const frodoLoad0 = performance.now();
       const frodo = await getFrodoKem('frodo976');
       const frodoLoadMs = performance.now() - frodoLoad0;
@@ -1506,23 +1615,37 @@ function render(scrollTab = true): void {
       const mlkem = await getMlKem768();
       const mlLoadMs = performance.now() - mlLoad0;
       await yieldToPaint();
+      const resolutionMs = timerResolutionMs();
 
-      const bench = (kem: typeof frodo, loadMs: number): SchemeStats => {
+      const bench = async (
+        kem: KemInstance,
+        name: string,
+        loadMs: number,
+        encapsulate: (publicKey: Uint8Array) => { ciphertext: Uint8Array },
+        maxEncapsPerKey?: number,
+      ): Promise<SchemeStats> => {
+        const pause = yieldToPaint;
         const { publicKey, secretKey } = kem.generateKeyPair();
-        const { ciphertext } = kem.encapsulate(publicKey);
-        return {
-          keygen: statsMs(() => void kem.generateKeyPair(), samples, warmup),
-          encaps: statsMs(() => void kem.encapsulate(publicKey), samples, warmup),
-          decaps: statsMs(() => void kem.decapsulate(ciphertext, secretKey), samples, warmup),
-          loadMs,
-        };
+        const { ciphertext } = encapsulate(publicKey);
+        progress(`Timing ${name} key generation…`);
+        const keygen = await timeBatches(() => () => void kem.generateKeyPair(), { pause });
+        progress(`Timing ${name} encapsulation…`);
+        // A fresh key pair for every batch (made outside the timed loop), so an
+        // eFrodoKEM key never gets more ciphertexts than one batch holds.
+        const encaps = await timeBatches(() => {
+          const fresh = kem.generateKeyPair().publicKey;
+          return () => void encapsulate(fresh);
+        }, { pause, maxOps: maxEncapsPerKey });
+        progress(`Timing ${name} decapsulation…`);
+        const decaps = await timeBatches(() => () => void kem.decapsulate(ciphertext, secretKey), { pause });
+        return { keygen, encaps, decaps, loadMs };
       };
 
-      const frodoStats = bench(frodo, frodoLoadMs);
-      const mlkemStats = bench(mlkem, mlLoadMs);
-      state.compareStats = { samples, warmup, frodo: frodoStats, mlkem: mlkemStats };
-      const ratio = frodoStats.keygen.median / Math.max(mlkemStats.keygen.median, 0.0001);
-      state.compareBench = `Measured on this device. FrodoKEM-976 keygen is ≈${ratio.toFixed(1)}× ML-KEM-768’s here — the ratio is the lesson; absolute numbers vary by machine and browser.`;
+      const frodoStats = await bench(frodo, 'FrodoKEM-976', frodoLoadMs,
+        (pk) => limitedEncapsulation(pk, () => frodo.encapsulate(pk)), MAX_CIPHERTEXTS);
+      const mlkemStats = await bench(mlkem, 'ML-KEM-768', mlLoadMs, (pk) => mlkem.encapsulate(pk));
+      state.compareStats = { resolutionMs, frodo: frodoStats, mlkem: mlkemStats };
+      state.compareBench = benchHeadline(state.compareStats);
     } catch {
       state.compareBench = 'Benchmark failed — a WASM module could not load in this browser.';
     } finally {
@@ -1547,7 +1670,7 @@ function render(scrollTab = true): void {
       state.hybridMlkemSS = mlkem.encapsulate(mlAlice.publicKey).sharedSecret;
       state.hybridFrodoSS = frodo.encapsulate(frAlice.publicKey).sharedSecret;
       state.hybridCombinedSS = await sha256(concat(state.hybridMlkemSS, state.hybridFrodoSS));
-      state.hybridStatus = `Hybrid secret derived from two real KEMs: SHA-256(${state.hybridMlkemSS.length}-byte ML-KEM secret ∥ ${state.hybridFrodoSS.length}-byte FrodoKEM secret) → 32 bytes. Security holds if either KEM survives.`;
+      state.hybridStatus = `Hybrid secret derived from two real KEMs: SHA-256(${state.hybridMlkemSS.length}-byte ML-KEM secret ∥ ${state.hybridFrodoSS.length}-byte FrodoKEM secret) → 32 bytes. This demo only joins the two secrets and hashes them. The goal of a hybrid is a key that stays secure if either KEM survives; that holds for a properly designed combiner that also binds the ciphertexts and the context, which this one-line demo does not establish.`;
     } catch {
       state.hybridStatus = 'Hybrid derivation failed — a WASM module could not load in this browser.';
     } finally {
