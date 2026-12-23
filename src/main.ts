@@ -19,7 +19,7 @@ import { limitedEncapsulation, ciphertextCount, MAX_CIPHERTEXTS, REUSABLE_PARAME
 // ============================================================================
 
 import './style.css';
-import { renderFrostNoisePanel, renderFrostStaticPanels, renderFrostReading, attachFrostNoiseControls, renderFrostInteractivePanels, attachFrostInteractiveControls } from './frost/ui';
+import { renderFrostNoisePanel, renderFrostStaticPanels, attachFrostNoiseControls, renderFrostInteractivePanels, attachFrostInteractiveControls } from './frost/ui';
 import { renderFrostConformancePanel, attachFrostConformanceControls } from './frost/conformance/ui';
 import {
   type LweSample,
@@ -39,6 +39,7 @@ import {
 } from './math';
 import { type KemInstance, getFrodoKem, getMlKem768, bytesEqual } from './frodo-kem';
 import { type TabId, TABS, tabForHash, hashTarget } from './deep-link';
+import { anchorReadingEntries } from './reading-anchors';
 import {
   type BatchStats,
   TARGET_BATCH_MS,
@@ -55,8 +56,8 @@ type BenchOp = 'keygen' | 'encaps' | 'decaps';
 type SchemeStats = Record<BenchOp, BatchStats> & { loadMs: number };
 type CompareStats = { resolutionMs: number; frodo: SchemeStats; mlkem: SchemeStats };
 
-// Exhibit titles, in tab order (TABS). The tab strip, the narrow-screen exhibit
-// bar and its Previous/Next buttons all read from here.
+// Exhibit titles, in tab order (TABS). The exhibit strip, the narrow-screen
+// exhibit bar and its Previous/Next buttons all read from here.
 const TAB_TITLES: Record<TabId, string> = {
   lwe: 'LWE Problem',
   keygen: 'Key Generation',
@@ -413,9 +414,9 @@ function renderObjective(tab: TabId): string {
   return `<p class="objective"><span class="objective-tag">Goal</span> ${OBJECTIVES[tab]}</p>`;
 }
 
-// On a phone the tab strip shrinks to numbered buttons. This bar keeps the
-// current exhibit's number and title in view and offers Previous / Next.
-// Wider screens hide it (style.css) and keep the full tab strip.
+// On a phone the exhibit strip is a two-column grid that a long exhibit scrolls
+// far out of view. This bar, right above the exhibit, names the current one and
+// offers Previous / Next. Wider screens hide it (style.css).
 function renderExhibitBar(): string {
   const index = TABS.indexOf(state.activeTab);
   const step = (offset: -1 | 1): string => {
@@ -581,7 +582,14 @@ function renderKemFlow(match: boolean | null): string {
   </div>`;
 }
 
-function render(scrollTab = true): void {
+/** Show an exhibit and give it its own history entry. */
+function openExhibit(id: TabId): void {
+  state.activeTab = id;
+  history.pushState(null, '', '#' + id);
+  render();
+}
+
+function render(): void {
   const params = FRODO[state.selectedParam];
   const coefficientBits = Math.ceil(Math.log2(params.q));
   const computedPublicKeyBytes = 16 + (params.n * 8 * coefficientBits) / 8;
@@ -606,17 +614,18 @@ function render(scrollTab = true): void {
       </aside>
     </header>
 
+    <nav class="exhibit-strip" role="tablist" aria-label="FrodoKEM exhibits">
+      ${TABS.map((id, i) => `<button class="exhibit-strip-item" data-tab="${id}" role="tab" id="tab-${id}" aria-selected="${state.activeTab === id}" aria-controls="panel-${id}"><span class="exhibit-strip-num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span> <span class="tab-name">${TAB_TITLES[id]}</span></button>`).join('\n      ')}
+    </nav>
+    <p class="kbd-hint" aria-hidden="true">Navigate: <kbd>←</kbd> <kbd>→</kbd> arrow keys</p>
+
     <div class="disclaimer-banner" role="note">
       <strong>Educational demo running real FrodoKEM.</strong> Exhibits 2\u20134 perform genuine FrodoKEM (and ML-KEM-768) operations via liboqs compiled to WebAssembly. It is a learning tool, not a key-management system: keys are ephemeral, in-memory, with at most 255 interactive ciphertexts per public key \u2014 don't use it to secure real data. <a href="#references">Sources &amp; references \u2192</a>
     </div>
 
-    <nav class="tabs" role="tablist" aria-label="FrodoKEM exhibits">
-      ${TABS.map((id, i) => `<button class="tab ${state.activeTab === id ? 'active' : ''}" data-tab="${id}" role="tab" id="tab-${id}" aria-selected="${state.activeTab === id}" aria-controls="panel-${id}" aria-label="${i + 1}. ${TAB_TITLES[id]}"><span class="tab-num">${i + 1}</span><span class="tab-name">. ${TAB_TITLES[id]}</span></button>`).join('\n      ')}
-    </nav>
-    ${renderExhibitBar()}
-    <p class="kbd-hint" aria-hidden="true">Navigate: <kbd>←</kbd> <kbd>→</kbd> arrow keys</p>
-
     ${renderGlossary()}
+
+    ${renderExhibitBar()}
 
     <section class="panel ${state.activeTab === 'lwe' ? 'visible' : ''}" id="panel-lwe" role="tabpanel" aria-labelledby="tab-lwe" ${state.activeTab !== 'lwe' ? 'hidden' : ''}>
       ${renderObjective('lwe')}
@@ -1226,9 +1235,7 @@ function render(scrollTab = true): void {
       </details>
     </section>
 
-  </main>
-  ${renderFrostReading()}
-    <section class="references-section shell" id="references">
+    <section class="references-section" id="references">
       <h2>Sources & References</h2>
       <div class="impl-note">
         <strong>Implementation note:</strong> Exhibits 2–4 run real FrodoKEM and ML-KEM-768 from <a href="https://github.com/open-quantum-safe/liboqs" target="_blank" rel="noopener">liboqs</a> compiled to WebAssembly (via the <code>@oqs/liboqs-js</code> package), using the eFrodoKEM-*-AES variants whose sizes match the tables above. Keygen, encapsulation, decapsulation, the tamper test, the timing benchmark, and the hybrid derivation are genuine cryptographic operations. The first-principles LWE solver (Exhibit 1) and the q=17 decryption-failure experiment (Exhibit 5) are deliberately toy-scale teaching models. Exhibit 5's error sampling uses FrodoKEM's published table, and its MAMBA-Frost panel uses each source document's real quantization steps (Δ = 64 and 256 in the ePrint paper, 32 and 1024 in the NGCC submission), enumerating every dither residue exactly at one illustrative input. Exhibit 6's round trip and E8 panels are toy models; its conformance panel checks a port of the NGCC submission's code against the official known-answer records. To secure real data, integrate liboqs or PQClean directly rather than copying this UI.
@@ -1250,37 +1257,25 @@ function render(scrollTab = true): void {
         <li id="ref-14">Legion of the Bouncy Castle (2026). Release notes, Bouncy Castle Java version 1.85 — its implementation of ISO/IEC 18033-2:2006/Amd 2:2026, Clause 14, records that the standard specifies eight FrodoKEM parameter sets at the 976 and 1344 levels (OIDs 1.0.18033.2.2.7.1–.8). Cited because ISO's free preview of the amendment stops before Clause 14. <a href="https://github.com/bcgit/bc-java/blob/main/docs/releasenotes.md" target="_blank" rel="noopener">github.com/bcgit/bc-java</a></li>
       </ol>
     </section>
+
+  </main>
   `;
 
-  attachFrostNoiseControls(appRoot, () => render(false));
-  attachFrostInteractiveControls(appRoot, () => render(false));
-  attachFrostConformanceControls(appRoot, () => render(false));
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.activeTab = button.dataset.tab as TabId;
-      history.pushState(null, '', '#' + state.activeTab);
-      render();
-      appRoot.querySelector<HTMLButtonElement>('#tab-' + state.activeTab)?.focus({ preventScroll: true });
-    });
-  });
-
-  // Narrow-screen Previous / Next. Focus stays on the same button after the
-  // re-render, or moves to the new tab if that button is gone (first or last exhibit).
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-exhibit-step]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const id = button.id;
-      state.activeTab = button.dataset.exhibitStep as TabId;
-      history.pushState(null, '', '#' + state.activeTab);
-      render();
-      (appRoot.querySelector<HTMLButtonElement>('#' + id) ?? appRoot.querySelector<HTMLButtonElement>('#tab-' + state.activeTab))
-        ?.focus({ preventScroll: true });
-    });
-  });
-
-  // Arrow-key navigation for tab list (WCAG tablist pattern)
+  attachFrostNoiseControls(appRoot, () => render());
+  attachFrostInteractiveControls(appRoot, () => render());
+  attachFrostConformanceControls(appRoot, () => render());
+  // Exhibit strip. A click opens the exhibit and brings its top to just under the
+  // sticky Crypto Lab bar (html { scroll-padding-top } clears the bar).
   const tabButtons = Array.from(appRoot.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   tabButtons.forEach((btn, idx) => {
-    btn.setAttribute('tabindex', btn.classList.contains('active') ? '0' : '-1');
+    const id = btn.dataset.tab as TabId;
+    btn.setAttribute('tabindex', id === state.activeTab ? '0' : '-1');
+    btn.addEventListener('click', () => {
+      openExhibit(id);
+      appRoot.querySelector<HTMLButtonElement>('#tab-' + id)?.focus({ preventScroll: true });
+      document.getElementById('panel-' + id)?.scrollIntoView({ block: 'start' });
+    });
+    // Arrow keys, Home and End (WCAG tablist pattern) keep the focused tab in view.
     btn.addEventListener('keydown', (e: KeyboardEvent) => {
       let next = -1;
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -1294,9 +1289,22 @@ function render(scrollTab = true): void {
       }
       if (next >= 0) {
         e.preventDefault();
-        tabButtons[next].focus();
-        tabButtons[next].click();
+        openExhibit(TABS[next]);
+        appRoot.querySelector<HTMLButtonElement>('#tab-' + TABS[next])?.focus();
       }
+    });
+  });
+
+  // Narrow-screen Previous / Next. Focus stays on the same button after the
+  // re-render, or moves to the new tab if that button is gone (first or last
+  // exhibit). The bar lands under the sticky bar, with the new exhibit below it.
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-exhibit-step]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.id;
+      openExhibit(button.dataset.exhibitStep as TabId);
+      (appRoot.querySelector<HTMLButtonElement>('#' + id) ?? appRoot.querySelector<HTMLButtonElement>('#tab-' + state.activeTab))
+        ?.focus({ preventScroll: true });
+      appRoot.querySelector('.exhibit-bar')?.scrollIntoView({ block: 'start' });
     });
   });
 
@@ -1702,16 +1710,6 @@ function render(scrollTab = true): void {
     state.failProbs = computeFailureProbabilities();
     render();
   });
-
-  // Scroll active tab into view in the horizontal tab bar
-  const activeTabBtn = appRoot.querySelector<HTMLButtonElement>('.tab.active');
-  // Honour prefers-reduced-motion (WCAG 2.3.3): jump instead of animating.
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (scrollTab) activeTabBtn?.scrollIntoView({
-    behavior: reduceMotion ? 'auto' : 'smooth',
-    block: 'nearest',
-    inline: 'nearest',
-  });
 }
 
 window.addEventListener('popstate', () => {
@@ -1719,7 +1717,7 @@ window.addEventListener('popstate', () => {
   const t = location.hash ? tabFromHash() : 'lwe';
   if (t && t !== state.activeTab) {
     state.activeTab = t;
-    render(false);
+    render();
     // The browser restores the entry's saved scroll position AFTER popstate
     // (HTML "update document for history step application"), which would undo
     // a jump made here. Jump on the next frame instead, still before paint.
@@ -1734,6 +1732,7 @@ window.addEventListener('popstate', () => {
 state.lweSamples = buildToyLweSamples(state.lweSecret, true, state.lweNoiseMag);
 state.lweCleanSamples = buildToyLweSamples(state.lweSecret, false);
 render();
+anchorReadingEntries(document.querySelectorAll('#further-reading li'));
 // The panels did not exist when the browser looked for the fragment, and a tab
 // name (#frost) names no element at all, so do the jump ourselves.
 if (location.hash) scrollToHashTarget();

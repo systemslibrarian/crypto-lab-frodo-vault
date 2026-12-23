@@ -22,7 +22,7 @@ A separate **conformance panel** evaluates the NGCC submission’s own code (doc
 7. **PQ Landscape:** compare the existing post-quantum families and deployment tradeoffs.
 8. **Research & Standards:** research directions and standards context. It keeps research focus (for example Scloud+, an unstructured-LWE design from researchers in China) apart from what standards bodies have actually selected.
 
-The visible **Further reading** section sits after the exhibits, outside the main landmark and before the footer. Its citations and the generated list below share `src/frost/sources.ts`.
+The visible **Further reading** section sits after the exhibits, outside the main landmark and before the footer. It and the list at the end of this README are generated from `src/reading.json` (`npm run reading:write`).
 
 ## When to Use It
 
@@ -37,7 +37,7 @@ The visible **Further reading** section sits after the exhibits, outside the mai
 
 **[systemslibrarian.github.io/crypto-lab-frodo-vault](https://systemslibrarian.github.io/crypto-lab-frodo-vault/)**
 
-Eight interactive exhibits, including the new MAMBA-Frost panel set: toy LWE problem with adjustable noise and animated matrix multiplication, real FrodoKEM key generation with a parameter size calculator, real encapsulation/decapsulation with a working tamper-rejection test, FrodoKEM vs ML-KEM comparison with a live in-browser benchmark and a real hybrid KEM derivation, error distribution sampling with failure probability visualization, post-quantum KEM landscape overview, and sourced research directions and standards context for structured and unstructured lattices. On a phone the exhibits sit in a numbered grid with Previous / Next buttons and the current exhibit's title.
+Eight interactive exhibits, including the new MAMBA-Frost panel set: toy LWE problem with adjustable noise and animated matrix multiplication, real FrodoKEM key generation with a parameter size calculator, real encapsulation/decapsulation with a working tamper-rejection test, FrodoKEM vs ML-KEM comparison with a live in-browser benchmark and a real hybrid KEM derivation, error distribution sampling with failure probability visualization, post-quantum KEM landscape overview, and sourced research directions and standards context for structured and unstructured lattices. On a phone the exhibits sit in a numbered two-column grid with Previous / Next buttons and the current exhibit's title.
 
 The live engine uses the few-ciphertext eFrodoKEM-AES variants. At dimensions 640, 976 and 1344 their ciphertexts are 9,720, 15,744 and 21,632 bytes. The reusable salted variants produce 9,752, 15,792 and 21,696 bytes.
 
@@ -70,15 +70,6 @@ cd crypto-lab-frodo-vault
 npm install
 npm run dev
 ```
-
-## Related Demos
-
-- [crypto-lab-kyber-vault](https://systemslibrarian.github.io/crypto-lab-kyber-vault/) — ML-KEM (Kyber), the structured-lattice KEM Frodo is the conservative counterpart to.
-- [crypto-lab-lwe-hints](https://systemslibrarian.github.io/crypto-lab-lwe-hints/) — how side-channel hints weaken an LWE instance.
-- [crypto-lab-scloud-vault](https://systemslibrarian.github.io/crypto-lab-scloud-vault/) — another LWE-based KEM, for comparison of design choices.
-- [crypto-lab-hybrid-guide](https://systemslibrarian.github.io/crypto-lab-hybrid-guide/) — how to combine a PQC KEM with a classical one safely.
-- [crypto-lab-bike-vault](https://systemslibrarian.github.io/crypto-lab-bike-vault/) — a code-based KEM, the non-lattice alternative for algorithmic diversity.
-
 
 ## MAMBA-Frost: scope and source boundaries
 
@@ -113,7 +104,7 @@ The honesty panel includes **kem-20-1 through kem-20-7**, each with severity, st
 ```bash
 npm ci
 npm test
-npm run sources:check
+npm run reading:check
 npm run build
 npx playwright install chromium
 npm run test:a11y
@@ -121,26 +112,42 @@ npm run test:a11y
 npm run test:frost-mutations
 ```
 
-The source review and numerical provenance are recorded in [docs/accuracy-findings.md](docs/accuracy-findings.md). The current unit suite has **136 tests**, including **32 Frost source/math tests**, **10 kem-20 conformance tests**, **24 deep-link tests** and **13 batch-timing tests** (a fake coarse clock checks the timer-resolution probe, the batch sizes, the eFrodoKEM per-key cap and the rule that hides the ratio when batches are too short for the timer). The inherited real eFrodoKEM tests remain in place. The Frost source/math tests contain PDF-transcribed constants and hand-derived miniature witnesses, not production KATs. The conformance tests check SM3, SHAKE and AES against their standard vectors, then all ten official Frost-128 and Frost-192 records and the Frost-128 deployment records for both matrix-A backends. In particular, `test_fail_closed_on_excess_noise` owns both omitted-dither compensation and a coarser V quantizer; `wrong_delta` belongs only to the parameter-derivation test.
+The source review and numerical provenance are recorded in [docs/accuracy-findings.md](docs/accuracy-findings.md). The current unit suite has **137 tests**, including **33 Frost source/math tests**, **10 kem-20 conformance tests**, **24 deep-link tests** and **13 batch-timing tests** (a fake coarse clock checks the timer-resolution probe, the batch sizes, the eFrodoKEM per-key cap and the rule that hides the ratio when batches are too short for the timer). The inherited real eFrodoKEM tests remain in place. The Frost source/math tests contain PDF-transcribed constants and hand-derived miniature witnesses, not production KATs. The conformance tests check SM3, SHAKE and AES against their standard vectors, then all ten official Frost-128 and Frost-192 records and the Frost-128 deployment records for both matrix-A backends. In particular, `test_fail_closed_on_excess_noise` owns both omitted-dither compensation and a coarser V quantizer; `wrong_delta` belongs only to the parameter-derivation test.
 
 The browser gate passed **73 tests**, including **16 WCAG scenarios** across all eight tabs at desktop and phone widths, and phone-navigation tests at 320, 380 and 390 px that walk every exhibit with Next and Previous and check for sideways scrolling with each exhibit's disclosures closed and open; the MAMBA-Frost scenarios include a completed conformance check. Six deep-link tests load `#frost`, `#errors`, `#frost-error-panel` and `#frost-conformance` fresh, step Back/Forward between tabs, and follow Exhibit 5's round-trip link, each checking that the target lands just below the sticky bar. It drives actual controls and disclosures, checks identity before scanning, examines axe incompletes, measures text and control contrast, and rejects any accessibility exception baseline. A local browser can be selected explicitly with `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium`; CI installs its own matching Playwright browser. The build's two publish-request tests also pass.
 
 The source mutation runner caught **14 of 14 concrete source mutations**: the original 11, plus three owned by the kem-20 conformance tests (AES key length for matrix A, BYTES_SEED_SE, and the SHAKE padding byte). The committed evidence file below records the earlier 11-mutation run; CI deletes and regenerates it on every run. It applies one patch at a time, requires its owning tests to pass before mutation, verifies successful compilation and a changed JavaScript/CSS bundle hash, requires each named test to fail, and restores the exact original source and bundle. It generates [docs/frost-mutation-evidence.json](docs/frost-mutation-evidence.json); a compile failure, missing test, stale test report or unreachable browser never counts as a kill. CI runs the unit, build, browser and mutation gates before Pages deployment. Dependabot grouping, gated auto-merge, pull-request checks and workflow dispatch are retained.
 
-## Sources for the MAMBA-Frost panels
+## Further reading
 
-<!-- BEGIN GENERATED FROST READING -->
-- **MAMBA-Frost ePrint (default).** Shanxiang Lyu, Ke Ma, and Junzuo Lai. MAMBA-Frost: A Lattice KEM from Learning With Quantization. IACR Cryptology ePrint Archive, Report 2026/2136, preprint submitted September 21, 2026; Open Cryptology preserved PDF version September 24, 2026, PDF pp. 1–18. No printed revision number or date. No DOI. [Source](https://eprint.iacr.org/2026/2136)
-- **MAMBA-Frost NGCC submission (different parameters).** Shanxiang Lyu, Ke Ma, Junzuo Lai, Zheng Qin, and Ming Li. MAMBA-Frost: Specification for a Key Encapsulation Mechanism from Learning with Quantization. NGCC/NICCS Round-1 KEM submission, candidate kem-20, June 30, 2026, 33 PDF pages; no numbered revision. No DOI. [Source](https://github.com/ngcc-dev/ngcc-harness/blob/dc66c6cb3c06e75bdea0048e21fa4e13c63f00af/kem-20/kem-20-spec.pdf)
-- **FrodoKEM error sampler and variants.** FrodoKEM project. FrodoKEM: Learning With Errors Key Encapsulation. Preliminary Standardization Proposal, revision September 29, 2025 (original March 14, 2023), §7.5, §9.6 and Annex A. No DOI. [Source](https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf)
-- **Original Frodo paper (existing reference).** Joppe Bos, Craig Costello, Leo Ducas, Ilya Mironov, Michael Naehrig, Valeria Nikolaenko, Ananth Raghunathan, and Douglas Stebila. Frodo: Take off the Ring! Practical, Quantum-Secure Key Exchange from LWE. Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security, 2016, pp. 1006–1018. [doi:10.1145/2976749.2978425](https://doi.org/10.1145/2976749.2978425)
-- **Scloud+ and BW32 message coding.** Anyu Wang, Zhongxiang Zheng, Chunhuan Zhao, Zhiyuan Qiu, Guang Zeng, Ye Yuan, Changchun Mu, and Xiaoyun Wang. Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure. Security Standardisation Research (SSR 2024), LNCS 15559, Springer, 2025, pp. 147–174. Published online April 10, 2025. [doi:10.1007/978-3-031-87541-0_7](https://doi.org/10.1007/978-3-031-87541-0_7)
-- **Independent implementation findings.** Contributors credited individually in the findings; site maintained by Markku-Juhani O. Saarinen. MAMBA-Frost (kem-20): implementation and side-channel findings. ngcc.dev, findings kem-20-1 through kem-20-7, live page checked December 14, 2026. No DOI. [Source](https://ngcc.dev/reports/kem-20.html)
-- **Independent compiled-code review.** ngcc.dev contributors. Constant-time review: MAMBA-Frost. ngcc.dev, compiled-code update December 6, 2026; live page checked December 14, 2026. No DOI. [Source](https://ngcc.dev/constant-time/kem-20.html)
-- **Sibling candidate MAMBA-NIKE: static-key recovery.** Zhenyu Xiong and Mingsheng Wang. Cryptanalysis of the ICCS NGCC Round-1 Public-Key Candidates. IACR Cryptology ePrint Archive, Report 2026/2232, preprint received September 27, 2026; last revised October 1, 2026; §6. No DOI. [Source](https://eprint.iacr.org/2026/2232)
-- **NGCC Round 1 independent report.** Markku-Juhani O. Saarinen and Jintai Ding. NGCC Round 1: Independent Report on The First Two Months of public evaluation in the Next Generation Commercial Cryptographic (NGCC) algorithms program. IACR Cryptology ePrint Archive, Report 2026/3132, preprint received November 30, 2026; last revised December 4, 2026. No DOI. [Source](https://eprint.iacr.org/2026/3132)
-- **Independent LWQ research and its limits.** Ziwei Hong and Zhongqiu Fang. Learning with Quantization and Worst Case Lattice Problems. IACR Cryptology ePrint Archive, Report 2026/2613, preprint submitted October 23, 2026; Open Cryptology preserved version November 11, 2026; abstract and stated reduction scope. No DOI. [Source](https://eprint.iacr.org/2026/2613)
-<!-- END GENERATED FROST READING -->
+<!-- BEGIN GENERATED FURTHER READING -->
+
+The research papers and specifications behind this lab: where each construction comes from, the attacks and analyses that test it, and the standards it follows. Each note says what that source adds to this lab.
+
+- **MAMBA-Frost ePrint (default).** Shanxiang Lyu, Ke Ma, and Junzuo Lai. MAMBA-Frost: A Lattice KEM from Learning With Quantization. IACR Cryptology ePrint Archive, Report 2026/2136, preprint submitted September 21, 2026; Open Cryptology preserved PDF version September 24, 2026, PDF pp. 1–18. No printed revision number or date. No DOI. [https://eprint.iacr.org/2026/2136](https://eprint.iacr.org/2026/2136). Error panel in MAMBA-Frost: Proposition 1 fixes the quantization-error endpoints and nonzero mean; Theorem 1 explains public dithering. Toy PKE: Section 4 reconstructs each quantized matrix by subtracting its dither and derives the total decryption error. E8 decoding: §4.2 (Eqs. 18–20) supplies the quotient code and two-coset decoder, Appendix B.5 its integer constant-time form, and Appendix A the bit-to-codeword label map. Frost-128 sizes: Table 2 owns the default Frost-128 profile; Tables 1 and 3 own all displayed comparison sizes.
+- **MAMBA-Frost NGCC submission (different parameters).** Shanxiang Lyu, Ke Ma, Junzuo Lai, Zheng Qin, and Ming Li. MAMBA-Frost: Specification for a Key Encapsulation Mechanism from Learning with Quantization. NGCC/NICCS Round-1 KEM submission, candidate kem-20, June 30, 2026, 33 PDF pages; no numbered revision. No DOI. [https://github.com/ngcc-dev/ngcc-harness/blob/dc66c6cb3c06e75bdea0048e21fa4e13c63f00af/kem-20/kem-20-spec.pdf](https://github.com/ngcc-dev/ngcc-harness/blob/dc66c6cb3c06e75bdea0048e21fa4e13c63f00af/kem-20/kem-20-spec.pdf). Error panel in MAMBA-Frost: Table 3 gives delta_pk = delta_u = 32, but delta_v = 1024; section 6.2 retains the mean of one half. What this preprint and this toy establish: Sections 3 and 4 distinguish five default profiles, compact-ciphertext variants, and ten submitted KAT instances.
+- **FrodoKEM error sampler and variants.** FrodoKEM project. FrodoKEM: Learning With Errors Key Encapsulation. Preliminary Standardization Proposal, revision September 29, 2025 (original March 14, 2023), §7.5, §9.6 and Annex A. No DOI. [https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf](https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf). Error Distribution: Section 7.5 and Table A.4 supply the existing sampled-error histogram’s threshold tables. Frost-128 sizes: Section 9.6 and Annex A distinguish standard FrodoKEM from the ephemeral variant used by the live demo.
+- **Original Frodo paper (existing reference).** Joppe Bos, Craig Costello, Leo Ducas, Ilya Mironov, Michael Naehrig, Valeria Nikolaenko, Ananth Raghunathan, and Douglas Stebila. Frodo: Take off the Ring! Practical, Quantum-Secure Key Exchange from LWE. Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security, 2016, pp. 1006–1018. [doi:10.1145/2976749.2978425](https://doi.org/10.1145/2976749.2978425). LWE Problem: The original unstructured-LWE construction supplies the background for comparing sampled errors with quantization errors.
+- **Scloud+ and BW32 message coding.** Anyu Wang, Zhongxiang Zheng, Chunhuan Zhao, Zhiyuan Qiu, Guang Zeng, Ye Yuan, Changchun Mu, and Xiaoyun Wang. Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure. Security Standardisation Research (SSR 2024), LNCS 15559, Springer, 2025, pp. 147–174. Published online April 10, 2025. [doi:10.1007/978-3-031-87541-0_7](https://doi.org/10.1007/978-3-031-87541-0_7). E8 decoding: The authors use BW32 lattice coding for noise control; compare that idea with the E8 block shown here. Frost-128 sizes: This is the Scloud+ design reference. The comparison sizes and approximately 8% claim belong exclusively to the Frost ePrint tables and abstract.
+- **Independent implementation findings.** Contributors credited individually in the findings; site maintained by Markku-Juhani O. Saarinen. MAMBA-Frost (kem-20): implementation and side-channel findings. ngcc.dev, findings kem-20-1 through kem-20-7, live page checked December 14, 2026. No DOI. [https://ngcc.dev/reports/kem-20.html](https://ngcc.dev/reports/kem-20.html). What this preprint and this toy establish: Read each finding’s scope, status, date and limits; implementation faults are distinct from a break of the hardness assumption. Toy PKE: Findings kem-20-1 and kem-20-3 motivate throwing on failed dependencies in the toy model.
+- **Independent compiled-code review.** ngcc.dev contributors. Constant-time review: MAMBA-Frost. ngcc.dev, compiled-code update December 6, 2026; live page checked December 14, 2026. No DOI. [https://ngcc.dev/constant-time/kem-20.html](https://ngcc.dev/constant-time/kem-20.html). What this preprint and this toy establish: The E8 selection can acquire branches after compilation; JavaScript correctness is not a constant-time claim.
+- **Sibling candidate MAMBA-NIKE: static-key recovery.** Zhenyu Xiong and Mingsheng Wang. Cryptanalysis of the ICCS NGCC Round-1 Public-Key Candidates. IACR Cryptology ePrint Archive, Report 2026/2232, preprint received September 27, 2026; last revised October 1, 2026; §6. No DOI. [https://eprint.iacr.org/2026/2232](https://eprint.iacr.org/2026/2232). What this preprint and this toy establish: Section 6 shows a key-reuse reaction attack on the Ring-LWQ sibling MAMBA-NIKE: its passive theorem stands, and the stated remedy is a chosen-ciphertext transform, which Frost’s KEM already applies.
+- **NGCC Round 1 independent report.** Markku-Juhani O. Saarinen and Jintai Ding. NGCC Round 1: Independent Report on The First Two Months of public evaluation in the Next Generation Commercial Cryptographic (NGCC) algorithms program. IACR Cryptology ePrint Archive, Report 2026/3132, preprint received November 30, 2026; last revised December 4, 2026. No DOI. [https://eprint.iacr.org/2026/3132](https://eprint.iacr.org/2026/3132). What this preprint and this toy establish: The round-wide report collects findings from 21 September to 20 November 2026 and separates design findings from implementation errors.
+- **Independent LWQ research and its limits.** Ziwei Hong and Zhongqiu Fang. Learning with Quantization and Worst Case Lattice Problems. IACR Cryptology ePrint Archive, Report 2026/2613, preprint submitted October 23, 2026; Open Cryptology preserved version November 11, 2026; abstract and stated reduction scope. No DOI. [https://eprint.iacr.org/2026/2613](https://eprint.iacr.org/2026/2613). What this preprint and this toy establish: Independent LWQ work exists, but its stated scope does not validate hardness at the concrete MAMBA parameters.
+
+<!-- END GENERATED FURTHER READING -->
+
+## Related demos
+
+<!-- BEGIN GENERATED RELATED DEMOS -->
+
+- [Kyber Vault](https://systemslibrarian.github.io/crypto-lab-kyber-vault/)
+- [LWE Hints](https://systemslibrarian.github.io/crypto-lab-lwe-hints/)
+- [Scloud+ Vault](https://systemslibrarian.github.io/crypto-lab-scloud-vault/)
+- [Hybrid Guide](https://systemslibrarian.github.io/crypto-lab-hybrid-guide/)
+- [BIKE Vault](https://systemslibrarian.github.io/crypto-lab-bike-vault/)
+
+<!-- END GENERATED RELATED DEMOS -->
 
 ---
 

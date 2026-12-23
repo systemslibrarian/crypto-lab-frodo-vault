@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AUTHOR_REPORTED_REDUCTIONS,
@@ -5,10 +6,12 @@ import {
   EPRINT_FROST128,
   FROST_DOCUMENTS,
   FROST_FINDINGS,
-  FROST_SOURCES,
   NGCC_FROST128,
   QUANTIZATION_REFERENCE,
 } from '../src/frost/sources';
+import reading from '../src/reading.json';
+import doiVerification from '../docs/doi-verification.json';
+import { READING_ANCHORS, anchorReadingEntries } from '../src/reading-anchors';
 
 // Independent expected literals, transcribed from the identified PDF and checked
 // before implementation. Each test belongs to ONE source document. These are
@@ -88,7 +91,9 @@ describe('source:ngcc-kem20-20260630', () => {
 
 describe('source:scloud-ssr2024', () => {
   it('test_scloud_crossref_publication_metadata', () => {
-    expect(FROST_SOURCES.find((source) => source.id === 'scloud-ssr2024')).toMatchObject({
+    const entry = reading.find((source) => source.anchor === 'frost-reading-scloud-ssr2024');
+    expect(entry?.doi).toBe('10.1007/978-3-031-87541-0_7');
+    expect(doiVerification.records.find((record) => record.doi === entry?.doi)).toMatchObject({
       authors: ['Anyu Wang', 'Zhongxiang Zheng', 'Chunhuan Zhao', 'Zhiyuan Qiu', 'Guang Zeng', 'Ye Yuan', 'Changchun Mu', 'Xiaoyun Wang'],
       title: 'Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure',
       year: 2025, pages: '147–174', date: '2025-04-10',
@@ -109,5 +114,22 @@ describe('source:ngcc-report-20261212', () => {
       { id: 'kem-20-6', severity: 'Low', status: 'Confirmed', date: '2026-12-06' },
       { id: 'kem-20-7', severity: 'Low', status: 'Confirmed', date: '2026-12-07' },
     ]);
+  });
+});
+
+describe('Further reading anchors', () => {
+  it('every #frost-reading link in the exhibits names one entry of src/reading.json', () => {
+    expect(new Set(READING_ANCHORS).size).toBe(reading.length);
+    const source = ['src/main.ts', 'src/frost/ui.ts', 'src/frost/conformance/ui.ts'].map((path) => readFileSync(path, 'utf8')).join('\n');
+    const targets = [...source.matchAll(/href="#(frost-reading-[^"]+)"/g)].map((match) => match[1]);
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) expect(READING_ANCHORS).toContain(target);
+    // The generated page list is in the same order as the records the anchors come from.
+    const list = readFileSync('index.html', 'utf8').split('<section id="further-reading"')[1].split('</section>')[0];
+    const labels = [...list.matchAll(/<li><strong>(.*?)\.<\/strong>/g)].map((match) => match[1]);
+    expect(labels).toEqual(reading.map((entry) => entry.label));
+    const items = labels.map(() => ({ id: '' }));
+    anchorReadingEntries(items);
+    expect(items[0].id).toBe('frost-reading-eprint');
   });
 });

@@ -840,7 +840,7 @@ test('the LWE checkpoints say what noise does and does not buy', async ({ page }
 
 test('exhibit 8 separates research focus from national selection and keeps its sources', async ({ page }) => {
   await assertThisLab(page, '.');
-  await expect(page.locator('#tab-divide')).toHaveText('8. Research & Standards');
+  await expect(page.locator('#tab-divide')).toHaveText('08 Research & Standards');
   await openTab(page, 'divide');
   const panel = page.locator('#panel-divide');
   await expect(panel.locator('h2').first()).toHaveText('Research directions and standards context');

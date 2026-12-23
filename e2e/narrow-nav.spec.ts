@@ -4,10 +4,10 @@ import { boot, expectNoHorizontalOverflow, openDisclosures, scan, settle, TABS, 
 /**
  * Phone navigation. At 390 px the eight full-width tabs used to form one strip
  * about 3,090 px wide that showed a single button, and the arrow-key hint is
- * no help on a touch screen. On narrow screens the tabs now form a 4 x 2 grid
- * of numbered buttons (each keeps its full name for screen readers), and an
- * exhibit bar shows the current number and title with Previous / Next. The
- * desktop strip, its tab roles and its arrow keys are unchanged.
+ * no help on a touch screen. The tabs are now the shared exhibit strip: one row
+ * on a desktop, a two-column grid on a phone, each with its number and title.
+ * The number is hidden from assistive technology, so a tab is named by its title
+ * alone. An exhibit bar shows the current number and title with Previous / Next.
  */
 const TITLES = [
   'LWE Problem', 'Key Generation', 'Encap / Decap', 'Frodo vs ML-KEM',
@@ -29,8 +29,9 @@ for (const width of [320, 380, 390]) {
       expect(box, `#tab-${id} is rendered`).not.toBeNull();
       expect(box!.x, `#tab-${id} left edge`).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width, `#tab-${id} right edge`).toBeLessThanOrEqual(width);
-      await expect(tab).toHaveText(`${i + 1}. ${TITLES[i]}`); // full name kept for assistive technology
-      await expect(page.getByRole('tab', { name: `${i + 1}. ${TITLES[i]}`, exact: true })).toBeVisible();
+      await expect(tab).toHaveText(`0${i + 1} ${TITLES[i]}`);
+      await expect(tab.locator('.tab-name'), 'the title is drawn on a phone too').toBeVisible();
+      await expect(page.getByRole('tab', { name: TITLES[i], exact: true })).toBeVisible();
     }
     await expect(page.locator('.kbd-hint')).toBeHidden();
     await expect(page.locator('#exhibit-previous')).toHaveCount(0);
@@ -74,14 +75,14 @@ for (const width of [320, 380, 390]) {
   });
 }
 
-test('desktop keeps the full tab strip and hides the exhibit bar', async ({ page }) => {
+test('desktop shows the full exhibit strip and hides the exhibit bar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await boot(page);
   await expect(page.locator('.exhibit-bar')).toBeHidden();
   await expect(page.locator('.kbd-hint')).toBeVisible();
   for (const [i, id] of TABS.entries()) {
     await expect(page.locator(`#tab-${id} .tab-name`)).toBeVisible();
-    await expect(page.locator(`#tab-${id}`)).toHaveText(`${i + 1}. ${TITLES[i]}`);
+    await expect(page.locator(`#tab-${id}`)).toHaveText(`0${i + 1} ${TITLES[i]}`);
   }
 });
 

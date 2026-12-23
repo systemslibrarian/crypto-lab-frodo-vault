@@ -2,7 +2,7 @@ import { deriveDelta, errorLaw, quantize, multiply, transpose, runToyRoundTrip, 
 import { compareDecoders } from './e8';
 import {
   AUTHOR_REPORTED_SIZES, EPRINT_FROST128, NGCC_FROST128,
-  FROST_FINDINGS, FROST_SOURCES, type FrostDocumentId,
+  FROST_FINDINGS, type FrostDocumentId,
 } from './sources';
 
 const EPRINT: FrostDocumentId = 'eprint-2026-2136-20260924';
@@ -142,10 +142,6 @@ export function renderFrostStaticPanels(): string {
     <p>Context from a sibling candidate: MAMBA-NIKE (kex-06), a Ring-LWQ key exchange from an overlapping author team, suffered active static-key recovery through its reconciliation step. <a href="#frost-reading-nike-cryptanalysis-2026-2232">Xiong and Wang (ePrint 2026/2232)</a> recovered 30/30 MAMBA-NIKE-128 static keys in about 71 queries, using the reference code’s test build that exposes the raw reconciliation output; ngcc.dev finding kex-06-2 reports full recovery through the deployed API from 213–666 session-key reveals. That is a key-reuse reaction attack, not a break of LWQ. Frost’s KEM uses a Fujisaki–Okamoto transform with implicit rejection, the standard defence against that class. See also the <a href="#frost-reading-ngcc-round1-report-2026-3132">NGCC Round 1 independent report</a>.</p>
     <p>Finding kem-20-3 was reclassified from High to Medium on 2026-11-23. The allocation/XOF cases motivate the toy’s fail-closed dependency checks; the E8 compiler finding also shows why JavaScript correctness is no constant-time guarantee.</p>
   </article>`;
-}
-
-export function renderFrostReading(): string {
-  return `<section id="further-reading" class="references-section shell frost-reading" aria-labelledby="frost-reading-title"><h2 id="frost-reading-title">Further reading</h2><p>Read the sources behind the new quantization, decoding, size and implementation exhibits; each entry identifies its version and the part it supports.</p><ol class="reference-list">${FROST_SOURCES.map(s => `<li id="${s.id === EPRINT ? 'frost-reading-eprint' : s.id === NGCC ? 'frost-reading-ngcc' : 'frost-reading-' + escape(s.id)}"><p><strong>${escape(s.label)}.</strong> ${escape(s.citation)} ${s.doi ? `<a href="https://doi.org/${escape(s.doi)}">doi:${escape(s.doi)}</a>` : `<a href="${escape(s.url)}">${escape(s.url)}</a> <span>No DOI verified for this source.</span>`}</p><p>${s.supportedExhibits.map(e => `<a href="#${escape(e.id)}">${escape(e.id.replace('frost-', '').replace('-panel', ''))}</a>: ${escape(e.whatToLookFor)}`).join(' ')}</p></li>`).join('')}</ol></section>`;
 }
 
 export function attachFrostNoiseControls(root: HTMLElement, repaint: () => void): void {

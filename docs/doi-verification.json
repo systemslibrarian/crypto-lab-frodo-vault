@@ -1,0 +1,56 @@
+{
+  "checkedUtc": "2026-12-12",
+  "scope": "Bibliographic records for every DOI in src/reading.json, moved unchanged from src/frost/sources.ts. The Crossref check of 2026-12-12 is described in docs/accuracy-findings.md; nothing was looked up again for this file. No change to cryptographic code, source parameters or research claims.",
+  "records": [
+    {
+      "doi": "10.1145/2976749.2978425",
+      "url": "https://doi.org/10.1145/2976749.2978425",
+      "title": "Frodo: Take off the Ring! Practical, Quantum-Secure Key Exchange from LWE",
+      "authors": [
+        "Joppe Bos",
+        "Craig Costello",
+        "Leo Ducas",
+        "Ilya Mironov",
+        "Michael Naehrig",
+        "Valeria Nikolaenko",
+        "Ananth Raghunathan",
+        "Douglas Stebila"
+      ],
+      "year": 2016,
+      "venue": "Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security",
+      "pages": "1006–1018",
+      "version": "ACM CCS 2016 publication",
+      "date": "2016-10-24",
+      "catalogId": "EP2016-0659",
+      "catalogNote": "Saved copy is the 26-page full version dated 2017-02-23, whose first-page notice identifies the 2016 proceedings DOI and updated Tables 1–4. The retained 2016 citation and this saved edition are distinct.",
+      "citation": "Joppe Bos, Craig Costello, Leo Ducas, Ilya Mironov, Michael Naehrig, Valeria Nikolaenko, Ananth Raghunathan, and Douglas Stebila. Frodo: Take off the Ring! Practical, Quantum-Secure Key Exchange from LWE. Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security, 2016, pp. 1006–1018.",
+      "crossrefCheckedAt": "2026-12-12",
+      "checkedUtc": "2026-12-12"
+    },
+    {
+      "doi": "10.1007/978-3-031-87541-0_7",
+      "url": "https://doi.org/10.1007/978-3-031-87541-0_7",
+      "title": "Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure",
+      "authors": [
+        "Anyu Wang",
+        "Zhongxiang Zheng",
+        "Chunhuan Zhao",
+        "Zhiyuan Qiu",
+        "Guang Zeng",
+        "Ye Yuan",
+        "Changchun Mu",
+        "Xiaoyun Wang"
+      ],
+      "year": 2025,
+      "venue": "Security Standardisation Research (SSR 2024), LNCS 15559, Springer",
+      "pages": "147–174",
+      "version": "SSR 2024 proceedings; published online 2025-04-10",
+      "date": "2025-04-10",
+      "catalogId": "CL9065",
+      "catalogNote": "Saved 29-page manuscript, abstract and §3 BW32 coding read. Catalog explicitly associates it with the proceedings DOI; manuscript pagination differs from the 2025 published chapter.",
+      "citation": "Anyu Wang, Zhongxiang Zheng, Chunhuan Zhao, Zhiyuan Qiu, Guang Zeng, Ye Yuan, Changchun Mu, and Xiaoyun Wang. Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure. Security Standardisation Research (SSR 2024), LNCS 15559, Springer, 2025, pp. 147–174. Published online April 10, 2025.",
+      "crossrefCheckedAt": "2026-12-12",
+      "checkedUtc": "2026-12-12"
+    }
+  ]
+}

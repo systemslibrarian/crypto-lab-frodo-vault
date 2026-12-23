@@ -238,11 +238,11 @@ Crossref Works API checks were performed on 2026-12-12:
 Existing Frodo references and the distinct Scloud+ preprint citation are
 preserved. The newer Scloud+ proceedings citation is not silently assigned the
 preprint title *a Lightweight LWE-based KEM…* or a 2024 publication year.
-`FROST_SOURCES` is the data authority for the new visible reading section and
-contains full citations, exact DOI URLs, check dates and per-exhibit reading
-notes. The live Master Catalog, its Review Map, Unit Needs and Review Findings
+The visible reading section holds full citations, exact DOI URLs, check dates and
+per-exhibit reading notes. Its data was `FROST_SOURCES`; since 2026-12-23 it is
+`src/reading.json`, with the DOI records in `docs/doi-verification.json`. The live Master Catalog, its Review Map, Unit Needs and Review Findings
 were screened read-only on 2026-12-12. The verified work IDs and saved-edition
-qualifications are recorded in the same source module:
+qualifications are recorded with that data:
 
 | Source | Catalog ID | Saved-copy reading and edition boundary |
 |---|---|---|
