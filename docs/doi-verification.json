@@ -1,6 +1,6 @@
 {
   "checkedUtc": "2026-12-12",
-  "scope": "Bibliographic records for every DOI in src/reading.json, moved unchanged from src/frost/sources.ts. The Crossref check of 2026-12-12 is described in docs/accuracy-findings.md; nothing was looked up again for this file. No change to cryptographic code, source parameters or research claims.",
+  "scope": "Bibliographic records for every DOI in src/reading.json, moved unchanged from src/frost/sources.ts. The Crossref check of 2026-12-12 is described in docs/accuracy-findings.md; nothing was looked up again for this file. No change to cryptographic code, source parameters or research claims. The four records added on 2026-12-23 were checked against OpenAlex, which each record names as its metadataSource; they carry no Crossref fields.",
   "records": [
     {
       "doi": "10.1145/2976749.2978425",
@@ -51,6 +51,82 @@
       "citation": "Anyu Wang, Zhongxiang Zheng, Chunhuan Zhao, Zhiyuan Qiu, Guang Zeng, Ye Yuan, Changchun Mu, and Xiaoyun Wang. Scloud+: An Efficient LWE-Based KEM Without Ring/Module Structure. Security Standardisation Research (SSR 2024), LNCS 15559, Springer, 2025, pp. 147–174. Published online April 10, 2025.",
       "crossrefCheckedAt": "2026-12-12",
       "checkedUtc": "2026-12-12"
+    },
+    {
+      "doi": "10.62056/ayivom2hd",
+      "url": "https://doi.org/10.62056/ayivom2hd",
+      "title": "FrodoKEM: A CCA-Secure Learning With Errors Key Encapsulation Mechanism",
+      "authors": [
+        "Lewis Glabush",
+        "Patrick Longa",
+        "Michael Naehrig",
+        "Chris Peikert",
+        "Douglas Stebila",
+        "Fernando Virdia"
+      ],
+      "year": 2025,
+      "venue": "IACR Communications in Cryptology, vol. 2, no. 3",
+      "date": "2025-10-06",
+      "catalogId": "CL197",
+      "citation": "Lewis Glabush, Patrick Longa, Michael Naehrig, Chris Peikert, Douglas Stebila, and Fernando Virdia. FrodoKEM: A CCA-Secure Learning With Errors Key Encapsulation Mechanism. IACR Communications in Cryptology, vol. 2, no. 3, 2025.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.62056/ayivom2hd",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/978-3-030-68890-5_10",
+      "url": "https://doi.org/10.1007/978-3-030-68890-5_10",
+      "title": "Key Mismatch Attack on ThreeBears, Frodo and Round5",
+      "authors": [
+        "Jan Vacek",
+        "Jan Václavek"
+      ],
+      "year": 2021,
+      "venue": "Information Security and Cryptology – ICISC 2020, Lecture Notes in Computer Science, Springer",
+      "pages": "182–198",
+      "date": "2021-02-07",
+      "catalogId": "CL27744",
+      "citation": "Jan Vacek and Jan Václavek. Key Mismatch Attack on ThreeBears, Frodo and Round5. Information Security and Cryptology – ICISC 2020, Springer, 2021, pp. 182–198.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/978-3-030-68890-5_10",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/978-3-030-17259-6_19",
+      "url": "https://doi.org/10.1007/978-3-030-17259-6_19",
+      "title": "Decryption Failure Attacks on IND-CCA Secure Lattice-Based Schemes",
+      "authors": [
+        "Jan-Pieter D’Anvers",
+        "Qian Guo",
+        "Thomas Johansson",
+        "Alexander Nilsson",
+        "Fréderik Vercauteren",
+        "Ingrid M.R. Verbauwhede"
+      ],
+      "year": 2019,
+      "venue": "Public-Key Cryptography – PKC 2019, Lecture Notes in Computer Science, Springer",
+      "pages": "565–598",
+      "date": "2019-04-06",
+      "catalogId": "CL13417",
+      "citation": "Jan-Pieter D’Anvers, Qian Guo, Thomas Johansson, Alexander Nilsson, Frederik Vercauteren, and Ingrid Verbauwhede. Decryption Failure Attacks on IND-CCA Secure Lattice-Based Schemes. Public-Key Cryptography – PKC 2019, Springer, 2019, pp. 565–598.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/978-3-030-17259-6_19",
+      "checkedUtc": "2026-12-23"
+    },
+    {
+      "doi": "10.1007/978-3-030-56880-1_13",
+      "url": "https://doi.org/10.1007/978-3-030-56880-1_13",
+      "title": "A Key-Recovery Timing Attack on Post-quantum Primitives Using the Fujisaki-Okamoto Transformation and Its Application on FrodoKEM",
+      "authors": [
+        "Qian Guo",
+        "Thomas Johansson",
+        "Alexander Nilsson"
+      ],
+      "year": 2020,
+      "venue": "Advances in Cryptology – CRYPTO 2020, Lecture Notes in Computer Science, Springer",
+      "pages": "359–386",
+      "date": "2020-08-10",
+      "catalogId": "CL9660",
+      "citation": "Qian Guo, Thomas Johansson, and Alexander Nilsson. A Key-Recovery Timing Attack on Post-quantum Primitives Using the Fujisaki-Okamoto Transformation and Its Application on FrodoKEM. Advances in Cryptology – CRYPTO 2020, Springer, 2020, pp. 359–386.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/978-3-030-56880-1_13",
+      "checkedUtc": "2026-12-23"
     }
   ]
 }
